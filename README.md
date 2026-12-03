@@ -7,7 +7,7 @@ SNH'26 · AI Track · **SNH-AI-04 SenseFusion**
 > Classical Indian logic separates *pratyakṣa* (direct perception) from *anumāna* (inference).
 > Anumaan builds that distinction into every value it outputs.
 
-**Live demo:** `<add your Hugging Face Space link>` · **Demo video:** `<add link>`
+**Live demo:** [tnbtsper30-projecti.hf.space](https://tnbtsper30-projecti.hf.space) (opens straight into the guided demo) · **Code:** [GitHub](https://github.com/SagarAgarwal2/snih) · **Demo video:** `<add link>`
 
 ---
 

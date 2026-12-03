@@ -62,7 +62,7 @@ Sensor streams → health & trust monitor (availability, liveness, roughness aga
 Falls are a leading cause of injury for older adults, and the most dangerous moments are the ones nobody sees. Anumaan keeps monitoring through the failures that real homes guarantee (darkness, privacy zones, disconnections) and is honest about how much it knows, so caregivers can trust its alerts. The same engine applies to industrial condition monitoring, vehicles and smart buildings, wherever "sensor unavailable" is not acceptable.
 
 ## Links
-- GitHub: [https://github.com/<you>/anumaan]
-- Live demo: [https://huggingface.co/spaces/<you>/anumaan]
+- GitHub: https://github.com/SagarAgarwal2/snih
+- Live demo: https://tnbtsper30-projecti.hf.space  (Space page: https://huggingface.co/spaces/tnbtsper30/projecti)
 - Demo video: [YouTube/Drive link]
 - Documentation: README in the repository
