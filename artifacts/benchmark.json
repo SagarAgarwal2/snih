@@ -1,0 +1,758 @@
+{
+  "generated": "2026-12-04 01:24",
+  "config": {
+    "episodes_per_scenario": 14,
+    "episode_s": 500.0,
+    "fault_window_s": [
+      100.0,
+      400.0
+    ],
+    "falls_per_episode": 1,
+    "seeds": "held-out (never used in training)"
+  },
+  "methods": [
+    "standard_zero_fill",
+    "last_value_hold",
+    "camera_only",
+    "anumaan_no_health",
+    "anumaan"
+  ],
+  "method_labels": {
+    "standard_zero_fill": "Standard ML (zero-fill)",
+    "last_value_hold": "Last-value hold",
+    "camera_only": "Camera-only system",
+    "anumaan_no_health": "Anumaan w/o health monitor",
+    "anumaan": "Anumaan (full)"
+  },
+  "scenarios": {
+    "all_ok": {
+      "label": "All sensors healthy",
+      "faults": []
+    },
+    "camera_offline": {
+      "label": "Camera offline (5 min)",
+      "faults": [
+        [
+          200,
+          800,
+          "camera",
+          "offline"
+        ]
+      ]
+    },
+    "camera_audio_offline": {
+      "label": "Camera + microphone offline",
+      "faults": [
+        [
+          200,
+          800,
+          "camera",
+          "offline"
+        ],
+        [
+          200,
+          800,
+          "audio",
+          "offline"
+        ]
+      ]
+    },
+    "camera_dark": {
+      "label": "Camera degraded (lights off)",
+      "faults": [
+        [
+          200,
+          800,
+          "camera",
+          "dark"
+        ]
+      ]
+    },
+    "camera_frozen": {
+      "label": "Camera frozen frame",
+      "faults": [
+        [
+          200,
+          800,
+          "camera",
+          "frozen"
+        ]
+      ]
+    },
+    "audio_drift": {
+      "label": "Microphone drifting",
+      "faults": [
+        [
+          200,
+          800,
+          "audio",
+          "drift"
+        ]
+      ]
+    },
+    "vibration_noisy": {
+      "label": "Vibration sensor noisy",
+      "faults": [
+        [
+          200,
+          800,
+          "vibration",
+          "noisy"
+        ]
+      ]
+    },
+    "chaos": {
+      "label": "Cascading failures",
+      "faults": [
+        [
+          150,
+          450,
+          "camera",
+          "offline"
+        ],
+        [
+          300,
+          650,
+          "audio",
+          "noisy"
+        ],
+        [
+          500,
+          850,
+          "vibration",
+          "frozen"
+        ],
+        [
+          600,
+          900,
+          "camera",
+          "dark"
+        ]
+      ]
+    }
+  },
+  "results": {
+    "all_ok": {
+      "standard_zero_fill": {
+        "accuracy": 0.9793,
+        "macro_f1": 0.9731,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 5.14,
+        "ece": 0.0196,
+        "position_error_m": 0.083,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "last_value_hold": {
+        "accuracy": 0.9793,
+        "macro_f1": 0.9731,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 5.14,
+        "ece": 0.0196,
+        "position_error_m": 0.083,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "camera_only": {
+        "accuracy": 0.9821,
+        "macro_f1": 0.9763,
+        "fall_recall": 0.8333,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0173,
+        "position_error_m": 0.083,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "anumaan_no_health": {
+        "accuracy": 0.9833,
+        "macro_f1": 0.9782,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0161,
+        "position_error_m": 0.083,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "anumaan": {
+        "accuracy": 0.9834,
+        "macro_f1": 0.9783,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0161,
+        "position_error_m": 0.083,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      }
+    },
+    "camera_offline": {
+      "standard_zero_fill": {
+        "accuracy": 0.4902,
+        "macro_f1": 0.5514,
+        "fall_recall": 0.0,
+        "fall_latency_s": null,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.5079,
+        "position_error_m": 0.083,
+        "position_coverage": 0.3632,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": 0.0,
+        "interval90_coverage": null
+      },
+      "last_value_hold": {
+        "accuracy": 0.7348,
+        "macro_f1": 0.6423,
+        "fall_recall": 0.6429,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 1.03,
+        "ece": 0.2632,
+        "position_error_m": 1.035,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 1.577,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 1.0,
+        "interval90_coverage": null
+      },
+      "camera_only": {
+        "accuracy": 0.3999,
+        "macro_f1": 0.5389,
+        "fall_recall": 0.0,
+        "fall_latency_s": null,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0006,
+        "position_error_m": 0.083,
+        "position_coverage": 0.3632,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": 0.0,
+        "interval90_coverage": null
+      },
+      "anumaan_no_health": {
+        "accuracy": 0.9517,
+        "macro_f1": 0.9396,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0463,
+        "position_error_m": 0.2,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 0.267,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 0.0,
+        "interval90_coverage": 0.9094
+      },
+      "anumaan": {
+        "accuracy": 0.9518,
+        "macro_f1": 0.9397,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0463,
+        "position_error_m": 0.201,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 0.268,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 0.0,
+        "interval90_coverage": 0.9099
+      }
+    },
+    "camera_audio_offline": {
+      "standard_zero_fill": {
+        "accuracy": 0.4059,
+        "macro_f1": 0.3836,
+        "fall_recall": 0.0,
+        "fall_latency_s": null,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.591,
+        "position_error_m": 0.083,
+        "position_coverage": 0.3985,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": 0.0,
+        "interval90_coverage": null
+      },
+      "last_value_hold": {
+        "accuracy": 0.6537,
+        "macro_f1": 0.5246,
+        "fall_recall": 0.0,
+        "fall_latency_s": null,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.3416,
+        "position_error_m": 1.027,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 1.653,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 1.0,
+        "interval90_coverage": null
+      },
+      "camera_only": {
+        "accuracy": 0.3999,
+        "macro_f1": 0.4876,
+        "fall_recall": 0.0,
+        "fall_latency_s": null,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0007,
+        "position_error_m": 0.083,
+        "position_coverage": 0.3985,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": 0.0,
+        "interval90_coverage": null
+      },
+      "anumaan_no_health": {
+        "accuracy": 0.8998,
+        "macro_f1": 0.8853,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.51,
+        "ece": 0.0953,
+        "position_error_m": 0.155,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 0.202,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 0.0,
+        "interval90_coverage": 0.9728
+      },
+      "anumaan": {
+        "accuracy": 0.9001,
+        "macro_f1": 0.8857,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.51,
+        "ece": 0.0951,
+        "position_error_m": 0.156,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 0.202,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 0.0,
+        "interval90_coverage": 0.9717
+      }
+    },
+    "camera_dark": {
+      "standard_zero_fill": {
+        "accuracy": 0.8862,
+        "macro_f1": 0.8477,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.11,
+        "false_alarms_per_hour": 18.51,
+        "ece": 0.0943,
+        "position_error_m": 0.748,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 1.145,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "last_value_hold": {
+        "accuracy": 0.8862,
+        "macro_f1": 0.8477,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.11,
+        "false_alarms_per_hour": 18.51,
+        "ece": 0.0943,
+        "position_error_m": 0.748,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 1.145,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "camera_only": {
+        "accuracy": 0.6479,
+        "macro_f1": 0.6878,
+        "fall_recall": 1.0,
+        "fall_latency_s": 1.04,
+        "false_alarms_per_hour": 4.63,
+        "ece": 0.3169,
+        "position_error_m": 0.748,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 1.145,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "anumaan_no_health": {
+        "accuracy": 0.9773,
+        "macro_f1": 0.9662,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0213,
+        "position_error_m": 0.748,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 1.145,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "anumaan": {
+        "accuracy": 0.9644,
+        "macro_f1": 0.9567,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0338,
+        "position_error_m": 0.176,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 0.232,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": null,
+        "interval90_coverage": 0.9124
+      }
+    },
+    "camera_frozen": {
+      "standard_zero_fill": {
+        "accuracy": 0.6059,
+        "macro_f1": 0.6002,
+        "fall_recall": 0.4286,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 3.6,
+        "ece": 0.3886,
+        "position_error_m": 1.619,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 2.547,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 1.0,
+        "interval90_coverage": null
+      },
+      "last_value_hold": {
+        "accuracy": 0.6059,
+        "macro_f1": 0.6002,
+        "fall_recall": 0.4286,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 3.6,
+        "ece": 0.3886,
+        "position_error_m": 1.619,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 2.547,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 1.0,
+        "interval90_coverage": null
+      },
+      "camera_only": {
+        "accuracy": 0.5687,
+        "macro_f1": 0.4886,
+        "fall_recall": 0.0,
+        "fall_latency_s": null,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.4306,
+        "position_error_m": 1.619,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 2.547,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 1.0,
+        "interval90_coverage": null
+      },
+      "anumaan_no_health": {
+        "accuracy": 0.9024,
+        "macro_f1": 0.8982,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 1.54,
+        "ece": 0.0927,
+        "position_error_m": 1.619,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 2.547,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 1.0,
+        "interval90_coverage": null
+      },
+      "anumaan": {
+        "accuracy": 0.9571,
+        "macro_f1": 0.9566,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0419,
+        "position_error_m": 0.138,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 0.17,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 0.0033,
+        "interval90_coverage": 0.9334
+      }
+    },
+    "audio_drift": {
+      "standard_zero_fill": {
+        "accuracy": 0.9756,
+        "macro_f1": 0.9502,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 7.71,
+        "ece": 0.0195,
+        "position_error_m": 0.083,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "last_value_hold": {
+        "accuracy": 0.9756,
+        "macro_f1": 0.9502,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 7.71,
+        "ece": 0.0195,
+        "position_error_m": 0.083,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "camera_only": {
+        "accuracy": 0.9815,
+        "macro_f1": 0.9659,
+        "fall_recall": 0.8462,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0179,
+        "position_error_m": 0.083,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "anumaan_no_health": {
+        "accuracy": 0.9789,
+        "macro_f1": 0.9611,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.51,
+        "ece": 0.0197,
+        "position_error_m": 0.083,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "anumaan": {
+        "accuracy": 0.9828,
+        "macro_f1": 0.9684,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0165,
+        "position_error_m": 0.083,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      }
+    },
+    "vibration_noisy": {
+      "standard_zero_fill": {
+        "accuracy": 0.9758,
+        "macro_f1": 0.9635,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 4.63,
+        "ece": 0.0221,
+        "position_error_m": 0.082,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "last_value_hold": {
+        "accuracy": 0.9758,
+        "macro_f1": 0.9635,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 4.63,
+        "ece": 0.0221,
+        "position_error_m": 0.082,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "camera_only": {
+        "accuracy": 0.9849,
+        "macro_f1": 0.9766,
+        "fall_recall": 0.9231,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.0146,
+        "position_error_m": 0.082,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "anumaan_no_health": {
+        "accuracy": 0.9821,
+        "macro_f1": 0.9726,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 11.83,
+        "ece": 0.0148,
+        "position_error_m": 0.082,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      },
+      "anumaan": {
+        "accuracy": 0.9853,
+        "macro_f1": 0.9771,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 0.0,
+        "ece": 0.014,
+        "position_error_m": 0.082,
+        "position_coverage": 1.0,
+        "position_error_outage_m": null,
+        "position_coverage_outage": 0.0,
+        "false_observation_rate": null,
+        "interval90_coverage": null
+      }
+    },
+    "chaos": {
+      "standard_zero_fill": {
+        "accuracy": 0.5741,
+        "macro_f1": 0.5883,
+        "fall_recall": 0.6154,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 25.71,
+        "ece": 0.413,
+        "position_error_m": 0.539,
+        "position_coverage": 0.6974,
+        "position_error_outage_m": 1.13,
+        "position_coverage_outage": 0.5009,
+        "false_observation_rate": 0.5385,
+        "interval90_coverage": null
+      },
+      "last_value_hold": {
+        "accuracy": 0.7271,
+        "macro_f1": 0.6908,
+        "fall_recall": 0.9231,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 32.4,
+        "ece": 0.2564,
+        "position_error_m": 0.897,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 1.425,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 1.0,
+        "interval90_coverage": null
+      },
+      "camera_only": {
+        "accuracy": 0.5011,
+        "macro_f1": 0.6064,
+        "fall_recall": 0.6154,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 7.2,
+        "ece": 0.2595,
+        "position_error_m": 0.539,
+        "position_coverage": 0.6974,
+        "position_error_outage_m": 1.13,
+        "position_coverage_outage": 0.5009,
+        "false_observation_rate": 0.5385,
+        "interval90_coverage": null
+      },
+      "anumaan_no_health": {
+        "accuracy": 0.834,
+        "macro_f1": 0.8306,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 12.34,
+        "ece": 0.1573,
+        "position_error_m": 0.441,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 0.673,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 0.5385,
+        "interval90_coverage": 0.9391
+      },
+      "anumaan": {
+        "accuracy": 0.9636,
+        "macro_f1": 0.9464,
+        "fall_recall": 1.0,
+        "fall_latency_s": 0.0,
+        "false_alarms_per_hour": 2.06,
+        "ece": 0.0326,
+        "position_error_m": 0.345,
+        "position_coverage": 1.0,
+        "position_error_outage_m": 0.491,
+        "position_coverage_outage": 1.0,
+        "false_observation_rate": 0.0031,
+        "interval90_coverage": 0.8168
+      }
+    }
+  },
+  "headline": {
+    "accuracy_under_faults": {
+      "standard_zero_fill": 0.702,
+      "last_value_hold": 0.7942,
+      "camera_only": 0.6406,
+      "anumaan_no_health": 0.9323,
+      "anumaan": 0.9579
+    },
+    "fall_recall_under_faults": {
+      "standard_zero_fill": 0.5777,
+      "last_value_hold": 0.7135,
+      "camera_only": 0.4835,
+      "anumaan_no_health": 1.0,
+      "anumaan": 1.0
+    },
+    "false_alarms_per_hour_under_faults": {
+      "standard_zero_fill": 8.5943,
+      "last_value_hold": 9.6971,
+      "camera_only": 1.69,
+      "anumaan_no_health": 3.8186,
+      "anumaan": 0.3671
+    },
+    "false_observation_rate": {
+      "standard_zero_fill": 0.3846,
+      "last_value_hold": 1.0,
+      "camera_only": 0.3846,
+      "anumaan_no_health": 0.3846,
+      "anumaan": 0.0016
+    },
+    "ece_under_faults": {
+      "standard_zero_fill": 0.2909,
+      "last_value_hold": 0.198,
+      "camera_only": 0.1487,
+      "anumaan_no_health": 0.0639,
+      "anumaan": 0.04
+    },
+    "position_coverage_outage": {
+      "standard_zero_fill": 0.167,
+      "last_value_hold": 1.0,
+      "camera_only": 0.167,
+      "anumaan_no_health": 1.0,
+      "anumaan": 1.0
+    },
+    "interval90_coverage": 0.9088
+  },
+  "seconds": 77.4
+}

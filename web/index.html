@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anumaan · Missing-Sensor Intelligence</title>
+<meta name="description" content="Anumaan keeps a home-safety AI working when sensors fail, and always says what it observed versus what it inferred.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>
+  try { if (localStorage.getItem("anumaan-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+</script>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b1020' stroke='%2334d399' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23fbbf24' stroke-width='3' stroke-dasharray='3 3'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><span class="ring obs"></span><span class="ring inf"></span></div>
+    <div>
+      <div class="brand-name">Anumaan <span class="deva">अनुमान</span></div>
+      <div class="brand-sub">Knows what it <b class="c-obs">saw</b> vs. what it <b class="c-inf">inferred</b></div>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="live" role="tab">Live monitor</button>
+    <button class="tab" data-tab="eval" role="tab">Evaluation</button>
+    <button class="tab" data-tab="how" role="tab">How it works</button>
+  </nav>
+  <div class="controls">
+    <button id="btn-guided" class="btn primary" title="Play the 2-minute scripted story">▶ Guided demo</button>
+    <button id="btn-free" class="btn" title="Resident lives freely; you break sensors">Free mode</button>
+    <div class="seg" id="speed" role="group" aria-label="Speed">
+      <button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="4">4×</button>
+    </div>
+    <button id="btn-pause" class="btn icon" title="Pause / resume" aria-label="Pause">❚❚</button>
+    <label class="toggle" title="Show the hidden ground truth (never visible to the AI)">
+      <input type="checkbox" id="truth-toggle"><span>Ground truth</span>
+    </label>
+    <button id="btn-theme" class="btn icon theme-toggle" title="Toggle night mode" aria-label="Toggle night mode">
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </div>
+</header>
+
+<div id="conn" class="conn hidden">Disconnected from the engine. <button class="btn small" id="btn-reconnect">Reconnect</button></div>
+
+<!-- ============================== LIVE ============================== -->
+<main id="tab-live" class="tabpane active">
+  <section class="caption" id="caption-bar">
+    <div class="caption-progress"><div id="caption-fill"></div></div>
+    <div class="caption-row">
+      <span class="caption-tag" id="caption-tag">GUIDED DEMO</span>
+      <span id="caption-text">Connecting to the Anumaan engine…</span>
+      <span class="clock" id="clock">t = 0.0 s</span>
+    </div>
+  </section>
+
+  <div id="fall-banner" class="fall-banner hidden" role="alert">
+    <div class="fall-icon">!</div>
+    <div><div class="fall-title" id="fall-title">FALL SUSPECTED</div><div class="fall-sub" id="fall-sub"></div></div>
+    <span class="badge" id="fall-basis">INFERRED</span>
+  </div>
+
+  <div class="grid">
+    <!-- Sensors -->
+    <section class="panel sensors" aria-label="Sensors">
+      <div class="panel-head"><h2>Sensors</h2><span class="hint">break them ↓</span></div>
+      <div id="sensor-cards"></div>
+    </section>
+
+    <!-- Room -->
+    <section class="panel room">
+      <div class="panel-head">
+        <h2>Room · 6 m × 5 m</h2>
+        <div class="legend">
+          <span><i class="dot obs"></i>Observed</span>
+          <span><i class="dot inf"></i>Inferred ±90%</span>
+          <span class="truth-only"><i class="dot truth"></i>Ground truth</span>
+        </div>
+      </div>
+      <div class="canvas-wrap"><canvas id="room" width="900" height="750" aria-label="Top-down room map"></canvas></div>
+      <div class="events">
+        <span class="events-label">Resident</span>
+        <button class="btn small" data-ev="fall">⚠ Fall</button>
+        <button class="btn small" data-ev="get_up">Get up</button>
+        <button class="btn small" data-ev="go_to" data-zone="kitchen">Cook</button>
+        <button class="btn small" data-ev="go_to" data-zone="sofa">Sofa</button>
+        <button class="btn small" data-ev="go_to" data-zone="bed">Bed</button>
+        <button class="btn small" data-ev="drop">Drop pan</button>
+        <button class="btn small" data-ev="tv_on">TV on</button>
+        <button class="btn small" data-ev="tv_off">TV off</button>
+        <button class="btn small" data-ev="leave">Leave</button>
+        <button class="btn small" data-ev="enter">Come home</button>
+      </div>
+    </section>
+
+    <!-- Situation -->
+    <section class="panel situation">
+      <div class="panel-head"><h2>Situation</h2><span class="badge" id="sit-basis">—</span></div>
+      <div class="sit-main">
+        <div class="sit-label" id="sit-label">—</div>
+        <div class="sit-conf"><span id="sit-conf">—</span><small>confidence</small></div>
+      </div>
+      <div class="truth-only truth-line">Ground truth: <b id="truth-state">—</b></div>
+      <div id="prob-bars" class="prob-bars"></div>
+      <div class="uncert">
+        <span>Uncertainty</span>
+        <div class="meter"><div id="uncert-fill"></div></div>
+        <span id="uncert-val">—</span>
+      </div>
+      <p class="explain" id="explain">—</p>
+      <h3>Evidence</h3>
+      <div id="evidence" class="evidence"></div>
+    </section>
+
+    <!-- Alerts -->
+    <section class="panel alerts">
+      <div class="panel-head">
+        <h2>Alerts &amp; audit log <span class="hint" id="alert-count">0</span></h2>
+        <button class="btn small" id="btn-audit" title="Download every decision from the last 20 minutes, with its evidence, sensor trust and observed/inferred tags, as JSON">⬇ Export audit log</button>
+      </div>
+      <ul id="alert-list" class="alert-list"></ul>
+    </section>
+
+    <!-- Timeline -->
+    <section class="panel timeline">
+      <div class="panel-head">
+        <h2>Timeline · last 2 min</h2>
+        <div class="legend" id="state-legend"></div>
+      </div>
+      <div class="canvas-wrap"><canvas id="timeline" width="1400" height="300" aria-label="Timeline of situation probabilities and sensor trust"></canvas></div>
+    </section>
+
+    <!-- Recalibration -->
+    <section class="panel recal">
+      <div class="panel-head"><h2>Self-check on reconnect</h2><span class="hint">inference vs. reality</span></div>
+      <div class="scorecard" id="scorecard">
+        <div><b id="sc-outages">0</b><span>outages graded</span></div>
+        <div><b id="sc-state">—</b><span>state correct</span></div>
+        <div><b id="sc-pos">—</b><span>mean position error</span></div>
+      </div>
+      <ul id="recal-list" class="recal-list"><li class="empty">When a failed sensor comes back, Anumaan grades the guesses it made while the sensor was gone, then re-tunes its uncertainty.</li></ul>
+    </section>
+  </div>
+</main>
+
+<!-- ============================== EVALUATION ============================== -->
+<main id="tab-eval" class="tabpane">
+  <section class="hero-eval">
+    <h1>Does inference beat “sensor unavailable”?</h1>
+    <p>Benchmark on <b>held-out</b> episodes the models never saw. Each scenario injects a sensor failure for 5 minutes and forces a real fall inside the failure window. Same trained components for every method; only the handling of missing, degraded and frozen sensors differs.</p>
+  </section>
+  <div id="kpis" class="kpis"></div>
+  <section class="panel" id="perf-panel">
+    <div class="panel-head"><h2>Efficiency &amp; scale</h2><span class="hint" id="perf-hw"></span></div>
+    <div id="perf" class="perf-grid"></div>
+    <p class="perf-note" id="perf-note"></p>
+  </section>
+  <div id="eval-tables"></div>
+  <section class="panel">
+    <div class="panel-head"><h2>Methods compared</h2></div>
+    <div id="method-notes" class="method-notes"></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Model card</h2></div>
+    <div id="model-card" class="model-card"></div>
+  </section>
+</main>
+
+<!-- ============================== HOW IT WORKS ============================== -->
+<main id="tab-how" class="tabpane">
+  <section class="hero-eval">
+    <h1>Perception vs. inference, made explicit</h1>
+    <p>Classical Indian logic separates <i>pratyakṣa</i> (direct perception) from <i>anumāna</i> (inference). Anumaan builds that distinction into every value it outputs.</p>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Pipeline (every 0.5 s)</h2></div>
+    <div class="pipeline">
+      <div class="stage"><b>1 · Sensor streams</b><span>Camera · Microphone · Floor vibration · Ambient (CO₂, temp, PIR)</span></div>
+      <div class="arrow">→</div>
+      <div class="stage"><b>2 · Health &amp; trust</b><span>Missing packets · frozen readings · noise vs. calibrated normal · cross-sensor consistency · probation on reconnect</span></div>
+      <div class="arrow">→</div>
+      <div class="stage"><b>3 · Fusion</b><span>Trust-weighted product of experts × temporal prior; fall-onset detectors drive event-aware transitions (IO-HMM)</span></div>
+      <div class="arrow">→</div>
+      <div class="stage"><b>4 · Reconstruction</b><span>Ensemble predicts a missing sensor from trusted ones + memory; uncertainty grows with outage length</span></div>
+      <div class="arrow">→</div>
+      <div class="stage"><b>5 · Provenance &amp; alerts</b><span>Each value tagged observed / low-trust / inferred / unavailable; alerts state their basis</span></div>
+      <div class="arrow">↺</div>
+      <div class="stage"><b>6 · Self-check</b><span>On reconnect: grade outage inferences against reality, re-tune uncertainty scale</span></div>
+    </div>
+  </section>
+  <div class="principles">
+    <div class="panel principle"><h3>Guesses are never evidence</h3><p>Reconstructed readings are shown to users and downstream systems, but never fed back into fusion. Otherwise the system would grow confident from its own guesses.</p></div>
+    <div class="panel principle"><h3>Trust is earned, and re-earned</h3><p>Every sensor has a live trust score from four signals. A reconnected sensor serves a probation period: it could still be faulty.</p></div>
+    <div class="panel principle"><h3>Honest uncertainty</h3><p>Reconstruction uncertainty = ensemble disagreement + an outage-length-aware residual, scaled so 90% intervals contain the truth ~90% of the time (measured).</p></div>
+    <div class="panel principle"><h3>A real event isn't a fault</h3><p>A single surprising reading (a fall impact) can't discredit a sensor; only sustained disagreement can (drift). The fall detector weights sensors by their pre-event trust.</p></div>
+    <div class="panel principle"><h3>Safety escalation on inference</h3><p>An inferred fall triggers verification (call the resident, caregiver on standby). A camera-confirmed fall escalates directly. The alert always says which.</p></div>
+    <div class="panel principle"><h3>Edge-light &amp; pluggable</h3><p>Models train in scikit-learn, then export to plain numpy weights (~1 MB, no pickles). A new modality is a feature adapter + retrain; the engine is modality-agnostic.</p></div>
+  </div>
+  <section class="panel">
+    <div class="panel-head"><h2>The honesty contract</h2></div>
+    <table class="contract">
+      <tr><th>Tag</th><th>Meaning</th><th>When</th></tr>
+      <tr><td><span class="badge obs">OBSERVED</span></td><td>A fresh reading from a healthy, trusted sensor</td><td>Status LIVE and trust ≥ 60%</td></tr>
+      <tr><td><span class="badge low">LOW TRUST</span></td><td>A fresh reading we doubt: shown, flagged, down-weighted</td><td>Degraded, inconsistent, or on probation</td></tr>
+      <tr><td><span class="badge inf">INFERRED</span></td><td>Reconstructed from other sensors + memory, with uncertainty</td><td>Offline, frozen, or untrusted sensor</td></tr>
+      <tr><td><span class="badge na">UNAVAILABLE</span></td><td>Nothing reliable to show</td><td>No basis for an estimate</td></tr>
+    </table>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>About the data</h2></div>
+    <p class="prose">The benchmark needs exact ground truth (true activity, true position, true fall times), which is only possible with a physically motivated simulator: a semi-Markov daily-routine model with continuous motion, room CO₂/heat physics, confounders (TV speech, dropped pans) and five fault types (offline, noisy, dark, frozen, drift). Sensors emit the same kind of features real edge devices produce (person-detector box and pose, audio event probabilities, geophone energy and localization, ambient readings), so real hardware plugs in through a feature adapter.</p>
+  </section>
+</main>
+
+<footer class="foot">SNH'26 · AI Track · SNH-AI-04 SenseFusion · <span id="ver"></span></footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

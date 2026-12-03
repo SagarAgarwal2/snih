@@ -1,0 +1,34 @@
+{
+  "generated": "2026-12-04 02:52",
+  "version": "1.0.0",
+  "hardware": {
+    "machine": "arm64",
+    "platform": "macOS-26.7.3",
+    "python": "3.9.6",
+    "numpy": "2.0.2"
+  },
+  "ticks_measured": 2000,
+  "tick_interval_ms": 500.0,
+  "engine_step_ms": {
+    "mean": 0.614,
+    "p50": 0.604,
+    "p95": 0.755,
+    "p99": 0.786
+  },
+  "engine_step_with_dashboard_frame_ms": {
+    "mean": 0.65,
+    "p50": 0.646,
+    "p95": 0.761,
+    "p99": 0.826
+  },
+  "realtime_headroom_x": 769.0,
+  "homes_per_cpu_core_realtime": 768,
+  "model_parameters": 150007,
+  "model_file_mb": 1.22,
+  "model_load_ms": 14.5,
+  "process_peak_rss_mb": 32.9,
+  "runtime_dependencies": [
+    "numpy"
+  ],
+  "notes": "Single thread. Timing excludes the simulator. homes_per_cpu_core assumes one engine per home updating every 0.5 s and ignores network/serialisation overhead. Peak RSS is the whole Python process (interpreter + numpy + simulator)."
+}
