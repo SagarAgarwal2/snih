@@ -491,7 +491,7 @@
   // ------------------------------------------------------------ frame handler
   function onFrame(fr) {
     if (fr.error) { $("#caption-text").textContent = fr.error; return; }
-    if (fr.t < lastT) { history = []; alerts = []; trail = []; audit = []; phoneReset(); $("#alert-list").innerHTML = ""; $("#recal-list").innerHTML = ""; disp.init = false; }
+    if (fr.t < lastT) { history = []; alerts = []; trail = []; audit = []; phoneReset(); storyReset(); $("#alert-list").innerHTML = ""; $("#recal-list").innerHTML = ""; disp.init = false; }
     lastT = fr.t;
     frame = fr;
     audit.push(auditRecord(fr));
@@ -507,12 +507,10 @@
       trail.push({ x: disp.x, y: disp.y, prov: fr.position.provenance });
       if (trail.length > 50) trail.shift();
     }
-    const guided = fr.mode === "guided";
-    $("#caption-tag").textContent = guided ? "GUIDED DEMO" : "FREE MODE";
-    $("#caption-tag").className = "caption-tag" + (guided ? "" : " free");
-    if (fr.caption) $("#caption-text").textContent = fr.caption;
-    $("#caption-fill").style.width = `${((fr.progress != null ? fr.progress : guided ? 0 : 1) * 100).toFixed(1)}%`;
+    updateCaption(fr);
     $("#clock").textContent = `t = ${fr.t.toFixed(1)} s`;
+    trackStory(fr);
+    updateCompare(fr);
     updateSensors(fr);
     updateSituation(fr);
     updateFallBanner(fr);
@@ -520,6 +518,130 @@
     pushReports(fr);
     updatePhone(fr);
     drawTimeline();
+    if (fr.story_end) showStoryEnd();
+  }
+
+  // ------------------------------------------------------------ guided story: chapters, holds, spotlight
+  // The server sends the current chapter, the panels to highlight ("focus") and, at the key moments, a
+  // "hold": the clock stops until the presenter presses Continue, and everything else is dimmed.
+  let held = false;
+  function updateCaption(fr) {
+    const guided = fr.mode === "guided";
+    const ch = guided ? fr.chapter : null;
+    held = !!(guided && fr.hold);
+    const tag = $("#caption-tag");
+    tag.textContent = held ? "YOUR TURN" : ch ? `CHAPTER ${ch.n}/${ch.of}` : guided ? "GUIDED DEMO" : "FREE MODE";
+    tag.className = "caption-tag" + (held ? " hold" : guided ? "" : " free");
+    $("#caption-chapter").textContent = ch ? ch.title : "";
+    $("#caption-text").textContent = held ? fr.hold.text : (fr.caption || "");
+    $("#caption-bar").classList.toggle("held", held);
+    $("#btn-continue").classList.toggle("hidden", !held);
+    $("#caption-fill").style.width = `${((fr.progress != null ? fr.progress : guided ? 0 : 1) * 100).toFixed(1)}%`;
+    const live = $("#tab-live");
+    const spot = held ? fr.hold.spot : [];
+    const focus = guided && !held ? (fr.focus || []) : [];
+    live.classList.toggle("spotlight", held);
+    $$("[data-spot]", live).forEach((el) => {
+      el.classList.toggle("spot", spot.includes(el.dataset.spot));
+      el.classList.toggle("focus", focus.includes(el.dataset.spot));
+    });
+    const key = (held ? "h:" : "f:") + (held ? spot : focus).join(",");
+    if (key !== lastSpotKey) { lastSpotKey = key; bringIntoView(held ? spot : focus); }
+  }
+  // Follow the story: when it moves to a panel that is off-screen, scroll it in below the pinned header.
+  // Only on a change of focus, so it never fights someone scrolling by hand.
+  let lastSpotKey = "";
+  function bringIntoView(keys) {
+    if (!$("#tab-live").classList.contains("active")) return;
+    const els = keys.map((k) => $(`.grid [data-spot="${k}"]`)).filter(Boolean);
+    if (!els.length) return;
+    const head = $("#story-head");
+    if (getComputedStyle(head).position !== "sticky") return;   // small screens: the caption isn't pinned, so don't scroll it away
+    const topLimit = head.getBoundingClientRect().bottom + 8;
+    const rs = els.map((e) => e.getBoundingClientRect());
+    const top = Math.min(...rs.map((r) => r.top)), bottom = Math.max(...rs.map((r) => r.bottom));
+    if (top >= topLimit && Math.min(bottom, top + 420) <= innerHeight) return;   // already visible enough
+    window.scrollTo({ top: Math.max(0, scrollY + top - topLimit), behavior: "smooth" });
+  }
+  function continueStory() {
+    if (!held) return;
+    held = false;
+    $("#btn-continue").classList.add("hidden");
+    $("#caption-bar").classList.remove("held");
+    $("#tab-live").classList.remove("spotlight");
+    $$("#tab-live [data-spot]").forEach((el) => el.classList.remove("spot"));
+    send({ type: "continue" });
+  }
+
+  // ------------------------------------------------------------ side-by-side with a typical camera monitor
+  function updateCompare(fr) {
+    const s = fr.situation, fa = fr.fall_alert, bl = fr.baseline, blind = fr.coverage && fr.coverage.blind;
+    const tag = (cls, txt) => `<span class="badge ${cls}">${txt}</span>`;
+    // Anumaan
+    $("#cmp-us-state").innerHTML = blind
+      ? `No sensor coverage ${tag("na", "unavailable")}`
+      : `${STATE_LABEL[s.state]} ${s.basis === "observed" ? tag("obs", "seen") : tag("inf", "estimated")}`;
+    const ua = $("#cmp-us-alert");
+    if (fa.active) {
+      const inf = fa.basis !== "observed";
+      ua.className = "cmp-alert crit";
+      ua.textContent = inf ? "⚠ Fall suspected · asking someone to check" : "⚠ Fall confirmed · family alerted";
+    } else if (blind) { ua.className = "cmp-alert crit"; ua.textContent = "⚠ Can't sense the home · asking someone to check"; }
+    else { ua.className = "cmp-alert"; ua.textContent = "No alerts"; }
+    // camera-only baseline
+    const ts = $("#cmp-them-state"), ta = $("#cmp-them-alert");
+    if (!bl) return;
+    const camFault = fr.faults && fr.faults.camera;
+    if (!bl.available) {
+      ts.innerHTML = `Camera unavailable ${tag("na", "status unknown")}`;
+      ts.className = "cmp-state off";
+    } else {
+      const fooled = camFault === "dark" || camFault === "frozen";
+      ts.innerHTML = `${STATE_LABEL[bl.state]} ${fooled ? `<small class="fooled">trusting a ${camFault} camera</small>` : ""}`;
+      ts.className = "cmp-state" + (fooled && bl.state !== fr.truth.state ? " wrong" : "");
+    }
+    if (bl.fall_alert) {
+      const late = story.themAlertT != null && story.usAlertT != null ? story.themAlertT - story.usAlertT : 0;
+      ta.className = "cmp-alert crit";
+      ta.textContent = late >= 2 ? `⚠ Fall alert · ${Math.round(late)} s after Anumaan` : "⚠ Fall alert";
+    } else if (fa.active) { ta.className = "cmp-alert miss"; ta.textContent = "No alert: it can't tell she fell"; }
+    else { ta.className = "cmp-alert"; ta.textContent = bl.available ? "No alerts" : "No alerts possible"; }
+  }
+
+  // ------------------------------------------------------------ end-of-story scorecard
+  let story = {};
+  function storyReset() { story = {}; $("#story-end").classList.add("hidden"); }
+  function trackStory(fr) {
+    if (story.fallT == null && fr.truth.state === "fallen") story.fallT = fr.t;
+    if (story.usAlertT == null && fr.fall_alert.active) { story.usAlertT = fr.t; story.usCamOff = fr.sensors.camera.status !== "LIVE"; }
+    if (story.themAlertT == null && fr.baseline && fr.baseline.fall_alert) story.themAlertT = fr.t;
+    for (const r of fr.reports) if (r.modality === "camera" && story.posErr == null) { story.posErr = r.position_error_m; story.stateOk = r.state_correct; }
+  }
+  let benchCache = null;
+  async function showStoryEnd() {
+    const st = story;
+    if (st.usAlertT == null) return;
+    const lag = st.fallT != null ? Math.max(0, st.usAlertT - st.fallT) : null;
+    $("#se-us").textContent = lag == null ? "Caught" : lag <= 0.5 ? "< 1 s" : `${lag.toFixed(1)} s`;
+    $("#se-us-t").textContent = st.usCamOff ? "from the fall to Anumaan's alert, with the camera off" : "from the fall to Anumaan's alert";
+    if (st.themAlertT != null) {
+      $("#se-them").textContent = `${Math.round(st.themAlertT - st.usAlertT)} s later`;
+      $("#se-them-t").textContent = "the typical camera monitor only alerted once the camera came back";
+    } else {
+      $("#se-them").textContent = "No alert";
+      $("#se-them-t").textContent = "from the typical camera monitor";
+    }
+    $("#se-pos").textContent = st.posErr != null ? `${st.posErr.toFixed(2)} m` : "—";
+    $("#se-pos-t").textContent = st.posErr != null
+      ? `how far off its position guess was, checked against the camera on return${st.stateOk ? " · situation guess correct" : ""}`
+      : "position error when it checked its own guess";
+    $("#story-end").classList.remove("hidden");
+    try {
+      benchCache = benchCache || await fetch("/api/benchmark").then((r) => r.json());
+      const fc = benchCache.fall_counts_under_faults;
+      $("#se-bench").textContent = `${fc.anumaan.detected}/${fc.anumaan.falls}`;
+      $("#se-bench-t").textContent = `falls caught in testing with sensors failing (standard ML ${fc.standard_zero_fill.detected}/${fc.standard_zero_fill.falls} · camera-only ${fc.camera_only.detected}/${fc.camera_only.falls})`;
+    } catch (e) { $("#se-bench").textContent = "—"; }
   }
 
   // ------------------------------------------------------------ caregiver phone
@@ -779,17 +901,6 @@
       ["Anumaan w/o health monitor", "Ablation: Anumaan fusion with availability-only weights. Shows what the trust estimator adds against noisy, frozen and drifting sensors."],
       ["Anumaan (full)", "Health & trust, trust-weighted IO-HMM fusion, cross-modal reconstruction with calibrated uncertainty, provenance tags, self-check on reconnect."],
     ].map(([t, d]) => `<div><b>${t}</b><br>${d}</div>`).join("");
-    if (cfg && cfg.model && cfg.model.training) {
-      const tr = cfg.model.training, mt = cfg.model.metrics;
-      $("#model-card").innerHTML = [
-        ["Training data", `${tr.train_episodes} simulated episodes (${tr.train_hours} h at 2 Hz) + ${tr.val_episodes} validation episodes; disjoint seeds from the benchmark.`],
-        ["Per-sensor classifiers", `MLPs (48-48). Single-tick accuracy: camera ${p1(mt.clf_acc_camera)}, vibration ${p1(mt.clf_acc_vibration)}, microphone ${p1(mt.clf_acc_audio)}, ambient ${p1(mt.clf_acc_ambient)}. Weak sensors still add value through fusion.`],
-        ["Fusion", `Trust-weighted product of experts, temperature τ=${mt.fusion_tau} (chosen on validation), HMM forward step with event-aware fall transitions. Fused accuracy ${p1(mt.fusion_acc_all_sensors)} (all sensors), ${p1(mt.fusion_acc_random_dropout)} (random dropout).`],
-        ["Reconstruction", `${tr.ensemble_size}-member MLP ensembles per sensor (64-64), trained with modality dropout and memory lags up to 7.5 min. Camera MAE ${mt.reconstruction.camera.mae}; 90% interval coverage ${p1(mt.reconstruction.camera.coverage90)} on validation.`],
-        ["Runtime", "numpy-only inference (weights exported from scikit-learn, ~1 MB, no pickles). Single-core, real time with plenty of headroom."],
-        ["Limitations", "Trained on physically-motivated simulated sensors so the benchmark has exact ground truth. Real hardware plugs in via feature adapters; thresholds re-calibrate from a short clean recording."],
-      ].map(([t, d]) => `<div><b>${t}</b><br>${d}</div>`).join("");
-    }
   }
 
   // ------------------------------------------------------------ helpers / wiring
@@ -804,8 +915,20 @@
       if (t.dataset.tab === "eval" && !evalLoaded) loadEval();
       if (t.dataset.tab === "live") drawTimeline();
     }));
-    $("#btn-guided").addEventListener("click", () => send({ type: "guided" }));
-    $("#btn-free").addEventListener("click", () => send({ type: "free" }));
+    $("#btn-guided").addEventListener("click", () => { storyReset(); send({ type: "guided" }); });
+    $("#btn-free").addEventListener("click", () => { storyReset(); send({ type: "free" }); });
+    $("#btn-continue").addEventListener("click", continueStory);
+    document.addEventListener("keydown", (e) => {
+      if (!held || !(e.key === " " || e.key === "ArrowRight" || e.key === "Enter")) return;
+      if (e.target.closest && e.target.closest("input, textarea")) return;
+      e.preventDefault();
+      continueStory();
+    });
+    $("#se-close").addEventListener("click", () => $("#story-end").classList.add("hidden"));
+    $("#se-replay").addEventListener("click", () => { storyReset(); send({ type: "guided" }); });
+    $("#se-free").addEventListener("click", () => { storyReset(); send({ type: "free" }); });
+    $("#se-eval").addEventListener("click", () => { $("#story-end").classList.add("hidden"); $('.tab[data-tab="eval"]').click(); });
+    $("#story-end").addEventListener("click", (e) => { if (e.target.id === "story-end") e.currentTarget.classList.add("hidden"); });
     $$("#speed button").forEach((b) => b.addEventListener("click", () => {
       $$("#speed button").forEach((x) => x.classList.toggle("on", x === b));
       send({ type: "speed", value: +b.dataset.v });
@@ -827,7 +950,9 @@
       readTheme();
       if (frame) { updateSensors(frame); updateSituation(frame); drawTimeline(); }
     });
-    window.addEventListener("resize", () => { if (frame) drawTimeline(); });
+    const setTopbarH = () => document.documentElement.style.setProperty("--topbar-h", `${$(".topbar").offsetHeight}px`);
+    setTopbarH();
+    window.addEventListener("resize", () => { setTopbarH(); if (frame) drawTimeline(); });
     fetch("/api/health").then((r) => r.json()).then((h) => { $("#ver").textContent = `v${h.version}`; }).catch(() => {});
     fetch("/api/config").then((r) => r.json()).then((c) => { if (c.room && c.room.zones) ZONES_M = c.room.zones; }).catch(() => {});
     renderPhoneNotes();

@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from anumaan import __version__
 from anumaan.config import DT, FEATURES, MODALITIES, MODALITY_LABELS, ROOM_H_M, ROOM_W_M, STATE_LABELS, STATES, ZONES
 from anumaan.models import ARTIFACT_DIR, ModelBundle
-from anumaan.session import Session, guided_events
+from anumaan.session import Session, guided_chapters, guided_events
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -45,6 +45,7 @@ def config():
         "room": {"w_m": ROOM_W_M, "h_m": ROOM_H_M,
                  "zones": {k: [v[0] * ROOM_W_M, v[1] * ROOM_H_M] for k, v in ZONES.items()}},
         "guided": guided_events(),
+        "chapters": guided_chapters(),
         "model": {"training": BUNDLE.meta.get("training"), "metrics": BUNDLE.meta.get("metrics")},
     }
 
@@ -90,7 +91,7 @@ async def live(ws: WebSocket):
     task = asyncio.create_task(reader())
     try:
         while not task.done():
-            if not state["paused"]:
+            if not state["paused"] and session.hold is None:   # a guided "hold" waits for {"type": "continue"}
                 frame = session.step()
                 frame["speed"] = state["speed"]
                 await ws.send_text(json.dumps(frame))

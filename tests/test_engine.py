@@ -155,3 +155,22 @@ def test_losing_every_sensor_raises_one_coverage_alert_and_clears(bundle):
     restored = [a for f in frames for a in f["alerts"] if a["kind"] == "coverage"]
     assert len(restored) == 1 and restored[0]["level"] == "ok"
     assert not frames[-1]["coverage"]["blind"]
+
+
+def test_guided_holds_and_camera_only_comparison(bundle):
+    """The story pauses at its key moments, and the live camera-only baseline misses the fall Anumaan catches."""
+    s = Session(bundle, seed=3, mode="guided")
+    holds, at_fall, ended = [], None, False
+    for _ in range(int(GUIDED_SCRIPT[-1][0] / 0.5) + 4):
+        f = s.step()
+        if f.get("hold"):
+            holds.append(f["t"])
+            s.command({"type": "continue"})
+            assert s.hold is None
+        if f["t"] == 54.0:
+            at_fall = f
+        ended |= bool(f.get("story_end"))
+    assert len(holds) == 4 and ended
+    assert at_fall["fall_alert"]["active"] and at_fall["fall_alert"]["basis"] == "inferred"
+    assert at_fall["baseline"]["available"] is False and at_fall["baseline"]["fall_alert"] is False
+    assert at_fall["chapter"]["n"] == 3

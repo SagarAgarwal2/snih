@@ -32,6 +32,7 @@ Anumaan fuses four sensors (camera, microphone, floor vibration, ambient CO₂/t
 - Fall detection that keeps working with the camera, or camera + microphone, offline
 - Self-check report on reconnect (position error, posture, state, calibration update)
 - Safety escalation that depends on the basis (verify an inferred fall, escalate an observed one)
+- Live side-by-side with a typical camera monitor: it says "status unknown" and misses the fall in the dark; Anumaan catches it and labels it estimated
 - Caregiver phone view: what the family receives, in plain words, with "estimated, not seen" vs "seen on camera" on every message; routine sensor faults never ping the phone
 - Total-loss alarm: "NO SENSOR COVERAGE" within 1 s if every sensor fails, naming the last sensed situation
 - One-click audit log export (every decision with its evidence, sensor trust and observed/inferred tags, as JSON)

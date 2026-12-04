@@ -49,14 +49,35 @@
 
 <!-- ============================== LIVE ============================== -->
 <main id="tab-live" class="tabpane active">
+  <div class="story-head" id="story-head">
   <section class="caption" id="caption-bar">
     <div class="caption-progress"><div id="caption-fill"></div></div>
     <div class="caption-row">
       <span class="caption-tag" id="caption-tag">GUIDED DEMO</span>
-      <span id="caption-text">Connecting to the Anumaan engine…</span>
+      <div class="caption-body">
+        <div class="caption-chapter" id="caption-chapter"></div>
+        <span id="caption-text">Connecting to the Anumaan engine…</span>
+      </div>
+      <button class="btn primary continue hidden" id="btn-continue" title="Continue the story (Space)">Continue ▶</button>
       <span class="clock" id="clock">t = 0.0 s</span>
     </div>
   </section>
+
+  <!-- Side-by-side: what Anumaan says vs. what a typical camera monitor says at the same moment -->
+  <section class="compare" id="compare" data-spot="compare" aria-label="Anumaan compared with a typical camera monitor">
+    <div class="cmp-side cmp-us">
+      <div class="cmp-head"><b>Anumaan</b><span>uses all 4 sensors</span></div>
+      <div class="cmp-state" id="cmp-us-state">—</div>
+      <div class="cmp-alert" id="cmp-us-alert">No alerts</div>
+    </div>
+    <div class="cmp-vs">vs</div>
+    <div class="cmp-side cmp-them">
+      <div class="cmp-head"><b>Typical camera monitor</b><span>the camera-only system from our benchmark, running live</span></div>
+      <div class="cmp-state" id="cmp-them-state">—</div>
+      <div class="cmp-alert" id="cmp-them-alert">No alerts</div>
+    </div>
+  </section>
+  </div>
 
   <div id="fall-banner" class="fall-banner hidden" role="alert">
     <div class="fall-icon">!</div>
@@ -66,13 +87,13 @@
 
   <div class="grid">
     <!-- Sensors -->
-    <section class="panel sensors" aria-label="Sensors">
+    <section data-spot="sensors" class="panel sensors" aria-label="Sensors">
       <div class="panel-head"><h2>Sensors</h2><span class="hint">break them ↓</span></div>
       <div id="sensor-cards"></div>
     </section>
 
     <!-- Room -->
-    <section class="panel room">
+    <section data-spot="room" class="panel room">
       <div class="panel-head">
         <h2>Room · 6 m × 5 m</h2>
         <div class="legend">
@@ -98,7 +119,7 @@
     </section>
 
     <!-- Situation -->
-    <section class="panel situation">
+    <section data-spot="situation" class="panel situation">
       <div class="panel-head"><h2>Situation</h2><span class="badge" id="sit-basis">—</span></div>
       <div class="sit-main">
         <div class="sit-label" id="sit-label">—</div>
@@ -117,7 +138,7 @@
     </section>
 
     <!-- Alerts -->
-    <section class="panel alerts">
+    <section data-spot="alerts" class="panel alerts">
       <div class="panel-head">
         <h2>Alerts &amp; audit log <span class="hint" id="alert-count">0</span></h2>
         <button class="btn small" id="btn-audit" title="Download every decision from the last 20 minutes, with its evidence, sensor trust and observed/inferred tags, as JSON">⬇ Export audit log</button>
@@ -126,7 +147,7 @@
     </section>
 
     <!-- Caregiver phone -->
-    <section class="panel phone-panel" aria-label="What the family's phone shows">
+    <section data-spot="phone" class="panel phone-panel" aria-label="What the family's phone shows">
       <div class="panel-head"><h2>Family's phone</h2><span class="hint">what the caregiver receives</span></div>
       <div class="phone">
         <div class="phone-notch"></div>
@@ -140,7 +161,7 @@
     </section>
 
     <!-- Timeline -->
-    <section class="panel timeline">
+    <section data-spot="timeline" class="panel timeline">
       <div class="panel-head">
         <h2>Timeline · last 2 min</h2>
         <div class="legend" id="state-legend"></div>
@@ -149,7 +170,7 @@
     </section>
 
     <!-- Recalibration -->
-    <section class="panel recal">
+    <section data-spot="recal" class="panel recal">
       <div class="panel-head"><h2>Self-check on reconnect</h2><span class="hint">inference vs. reality</span></div>
       <div class="scorecard" id="scorecard">
         <div><b id="sc-outages">0</b><span>outages graded</span></div>
@@ -179,57 +200,146 @@
     <div class="panel-head"><h2>Methods compared</h2></div>
     <div id="method-notes" class="method-notes"></div>
   </section>
-  <section class="panel">
-    <div class="panel-head"><h2>Model card</h2></div>
-    <div id="model-card" class="model-card"></div>
-  </section>
 </main>
 
 <!-- ============================== HOW IT WORKS ============================== -->
 <main id="tab-how" class="tabpane">
   <section class="hero-eval">
-    <h1>Perception vs. inference, made explicit</h1>
-    <p>Classical Indian logic separates <i>pratyakṣa</i> (direct perception) from <i>anumāna</i> (inference). Anumaan builds that distinction into every value it outputs.</p>
+    <h1>How Anumaan works</h1>
+    <p>Every half second, the same five steps. The idea underneath: it always knows whether it <b class="c-obs">saw</b> something or is <b class="c-inf">estimating</b> it, and says so. (<i>Pratyakṣa</i> is direct perception; <i>anumāna</i> is inference.)</p>
   </section>
-  <section class="panel">
-    <div class="panel-head"><h2>Pipeline (every 0.5 s)</h2></div>
-    <div class="pipeline">
-      <div class="stage"><b>1 · Sensor streams</b><span>Camera · Microphone · Floor vibration · Ambient (CO₂, temp, PIR)</span></div>
-      <div class="arrow">→</div>
-      <div class="stage"><b>2 · Health &amp; trust</b><span>Missing packets · frozen readings · noise vs. calibrated normal · cross-sensor consistency · probation on reconnect</span></div>
-      <div class="arrow">→</div>
-      <div class="stage"><b>3 · Fusion</b><span>Trust-weighted product of experts × temporal prior; fall-onset detectors drive event-aware transitions (IO-HMM)</span></div>
-      <div class="arrow">→</div>
-      <div class="stage"><b>4 · Reconstruction</b><span>Ensemble predicts a missing sensor from trusted ones + memory; uncertainty grows with outage length</span></div>
-      <div class="arrow">→</div>
-      <div class="stage"><b>5 · Provenance &amp; alerts</b><span>Each value tagged observed / low-trust / inferred / unavailable; alerts state their basis</span></div>
-      <div class="arrow">↺</div>
-      <div class="stage"><b>6 · Self-check</b><span>On reconnect: grade outage inferences against reality, re-tune uncertainty scale</span></div>
+  <section class="panel flow-panel">
+    <div class="flow-scroll">
+    <svg class="flow" viewBox="0 0 1180 400" role="img" aria-labelledby="flow-title flow-desc">
+      <title id="flow-title">Anumaan pipeline</title>
+      <desc id="flow-desc">Four sensors feed a health check, then trusted sensors are combined, missing ones are estimated, every answer is labelled seen or estimated and sent to the family's phone. When a sensor returns, Anumaan grades its guesses and adjusts its confidence.</desc>
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-arrowhead"/></marker>
+        <marker id="ah-inf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-arrowhead-inf"/></marker>
+      </defs>
+
+      <!-- sensors -->
+      <g class="f-sensor"><rect x="14" y="70" width="160" height="44" rx="10"/><text x="34" y="98">📷  Camera</text></g>
+      <g class="f-sensor"><rect x="14" y="126" width="160" height="44" rx="10"/><text x="34" y="154">🎤  Microphone</text></g>
+      <g class="f-sensor"><rect x="14" y="182" width="160" height="44" rx="10"/><text x="34" y="210">〰️  Floor sensor</text></g>
+      <g class="f-sensor"><rect x="14" y="238" width="160" height="44" rx="10"/><text x="34" y="266">🌡️  Air sensor</text></g>
+      <text class="f-cap" x="94" y="56" text-anchor="middle">4 SENSORS</text>
+      <path class="f-link" d="M174 92 C 200 92, 200 176, 222 176" marker-end="url(#ah)"/>
+      <path class="f-link" d="M174 148 C 196 148, 200 176, 222 176"/>
+      <path class="f-link" d="M174 204 C 196 204, 200 176, 222 176"/>
+      <path class="f-link" d="M174 260 C 200 260, 200 176, 222 176"/>
+
+      <!-- 1 health -->
+      <g class="f-step"><rect x="226" y="70" width="190" height="212" rx="14"/>
+        <text class="f-num" x="244" y="98">1</text><text class="f-title" x="264" y="98">Is each sensor OK?</text>
+        <g class="f-bars">
+          <text x="244" y="128">Camera</text><rect class="f-track" x="322" y="119" width="76" height="9" rx="4"/><rect class="f-ok" x="322" y="119" width="70" height="9" rx="4"/>
+          <text x="244" y="150">Mic</text><rect class="f-track" x="322" y="141" width="76" height="9" rx="4"/><rect class="f-warn" x="322" y="141" width="34" height="9" rx="4"/>
+          <text x="244" y="172">Floor</text><rect class="f-track" x="322" y="163" width="76" height="9" rx="4"/><rect class="f-crit" x="322" y="163" width="8" height="9" rx="4"/>
+          <text x="244" y="194">Air</text><rect class="f-track" x="322" y="185" width="76" height="9" rx="4"/><rect class="f-ok" x="322" y="185" width="62" height="9" rx="4"/>
+        </g>
+        <text class="f-sub" x="244" y="226">Spots sensors that are off,</text>
+        <text class="f-sub" x="244" y="244">frozen, noisy or disagreeing,</text>
+        <text class="f-sub" x="244" y="262">and gives each a trust score.</text>
+      </g>
+      <path class="f-link" d="M416 176 H 446" marker-end="url(#ah)"/>
+
+      <!-- 2 combine -->
+      <g class="f-step"><rect x="450" y="70" width="190" height="212" rx="14"/>
+        <text class="f-num" x="468" y="98">2</text><text class="f-title" x="488" y="98">Combine the trusted</text>
+        <g class="f-vote">
+          <rect class="f-ok" x="478" y="126" width="22" height="58" rx="4"/>
+          <rect class="f-warn" x="508" y="156" width="22" height="28" rx="4"/>
+          <rect class="f-crit" x="538" y="180" width="22" height="4" rx="2"/>
+          <rect class="f-ok" x="568" y="134" width="22" height="50" rx="4"/>
+          <text class="f-tiny" x="545" y="200" text-anchor="middle">bigger trust = bigger vote</text>
+        </g>
+        <text class="f-sub" x="468" y="226">Healthy sensors outvote</text>
+        <text class="f-sub" x="468" y="244">doubtful ones. A broken</text>
+        <text class="f-sub" x="468" y="262">sensor gets almost no say.</text>
+      </g>
+      <path class="f-link" d="M640 176 H 670" marker-end="url(#ah)"/>
+
+      <!-- 3 fill in -->
+      <g class="f-step"><rect x="674" y="70" width="190" height="212" rx="14"/>
+        <text class="f-num" x="692" y="98">3</text><text class="f-title" x="712" y="98">Fill in what's missing</text>
+        <circle class="f-halo" cx="769" cy="156" r="34"/>
+        <circle class="f-ghost" cx="769" cy="156" r="9"/>
+        <text class="f-tiny inf" x="769" y="206" text-anchor="middle">estimate ± error margin</text>
+        <text class="f-sub" x="692" y="226">Camera off? Estimate where</text>
+        <text class="f-sub" x="692" y="244">she is from footsteps and</text>
+        <text class="f-sub" x="692" y="262">sound, with an honest margin.</text>
+      </g>
+      <path class="f-link" d="M864 176 H 894" marker-end="url(#ah)"/>
+      <!-- guesses never become evidence -->
+      <path class="f-never" d="M740 70 C 740 30, 580 30, 560 68" marker-end="url(#ah-inf)"/>
+      <g class="f-x"><circle cx="650" cy="40" r="10"/><path d="M645 35 L655 45 M655 35 L645 45"/></g>
+      <text class="f-note" x="650" y="20" text-anchor="middle">estimates are never fed back in as evidence</text>
+
+      <!-- 4 label -->
+      <g class="f-step"><rect x="898" y="70" width="170" height="212" rx="14"/>
+        <text class="f-num" x="916" y="98">4</text><text class="f-title" x="936" y="98">Label it</text>
+        <rect class="f-badge-obs" x="916" y="118" width="70" height="24" rx="6"/><text class="f-badge-obs-t" x="951" y="135" text-anchor="middle">SEEN</text>
+        <rect class="f-badge-inf" x="916" y="152" width="104" height="24" rx="6"/><text class="f-badge-inf-t" x="968" y="169" text-anchor="middle">ESTIMATED</text>
+        <text class="f-sub" x="916" y="208">Estimated fall: ask</text>
+        <text class="f-sub" x="916" y="226">someone to check.</text>
+        <text class="f-sub" x="916" y="250">Seen fall: alert the</text>
+        <text class="f-sub" x="916" y="268">family right away.</text>
+      </g>
+      <path class="f-link" d="M1068 176 H 1094" marker-end="url(#ah)"/>
+
+      <!-- phone -->
+      <g class="f-phone"><rect x="1098" y="120" width="66" height="112" rx="12"/><rect class="f-screen" x="1105" y="134" width="52" height="84" rx="4"/>
+        <rect class="f-crit" x="1110" y="142" width="42" height="8" rx="3"/><rect class="f-line" x="1110" y="156" width="36" height="5" rx="2"/><rect class="f-line" x="1110" y="166" width="30" height="5" rx="2"/>
+        <rect class="f-ok" x="1110" y="182" width="42" height="8" rx="3"/><rect class="f-line" x="1110" y="196" width="34" height="5" rx="2"/></g>
+      <text class="f-cap" x="1131" y="252" text-anchor="middle">FAMILY</text>
+
+      <!-- 5 self-check loop -->
+      <path class="f-loop" d="M983 282 C 983 352, 983 352, 900 352 H 410 C 321 352, 321 352, 321 290" marker-end="url(#ah)"/>
+      <rect class="f-loop-pill" x="430" y="334" width="450" height="36" rx="18"/>
+      <text class="f-num" x="452" y="358">5</text>
+      <text class="f-loop-t" x="472" y="358">Sensor back? Check the guesses against it, then adjust confidence</text>
+    </svg>
     </div>
   </section>
-  <div class="principles">
-    <div class="panel principle"><h3>Guesses are never evidence</h3><p>Reconstructed readings are shown to users and downstream systems, but never fed back into fusion. Otherwise the system would grow confident from its own guesses.</p></div>
-    <div class="panel principle"><h3>Trust is earned, and re-earned</h3><p>Every sensor has a live trust score from four signals. A reconnected sensor serves a probation period: it could still be faulty.</p></div>
-    <div class="panel principle"><h3>Honest uncertainty</h3><p>Reconstruction uncertainty = ensemble disagreement + an outage-length-aware residual, scaled so 90% intervals contain the truth ~90% of the time (measured).</p></div>
-    <div class="panel principle"><h3>A real event isn't a fault</h3><p>A single surprising reading (a fall impact) can't discredit a sensor; only sustained disagreement can (drift). The fall detector weights sensors by their pre-event trust.</p></div>
-    <div class="panel principle"><h3>Safety escalation on inference</h3><p>An inferred fall triggers verification (call the resident, caregiver on standby). A camera-confirmed fall escalates directly. The alert always says which.</p></div>
-    <div class="panel principle"><h3>Edge-light &amp; pluggable</h3><p>Models train in scikit-learn, then export to plain numpy weights (~1 MB, no pickles). A new modality is a feature adapter + retrain; the engine is modality-agnostic.</p></div>
+
+  <div class="principles three">
+    <div class="panel principle"><h3>🙅 Guesses never count as evidence</h3><p>Estimates are shown, but never fed back in. Otherwise it would grow sure of itself from its own guesses.</p></div>
+    <div class="panel principle"><h3>🔁 Trust has to be earned back</h3><p>A sensor that reconnects is on probation for 5 seconds before it is trusted again.</p></div>
+    <div class="panel principle"><h3>📏 Honest error margins</h3><p>When it says "90% sure she's within this circle", that holds about 90% of the time. We measured it.</p></div>
   </div>
+
   <section class="panel">
-    <div class="panel-head"><h2>The honesty contract</h2></div>
+    <div class="panel-head"><h2>The four labels on everything</h2></div>
     <table class="contract">
-      <tr><th>Tag</th><th>Meaning</th><th>When</th></tr>
-      <tr><td><span class="badge obs">OBSERVED</span></td><td>A fresh reading from a healthy, trusted sensor</td><td>Status LIVE and trust ≥ 60%</td></tr>
-      <tr><td><span class="badge low">LOW TRUST</span></td><td>A fresh reading we doubt: shown, flagged, down-weighted</td><td>Degraded, inconsistent, or on probation</td></tr>
-      <tr><td><span class="badge inf">INFERRED</span></td><td>Reconstructed from other sensors + memory, with uncertainty</td><td>Offline, frozen, or untrusted sensor</td></tr>
+      <tr><th>Label</th><th>Meaning</th><th>When</th></tr>
+      <tr><td><span class="badge obs">OBSERVED</span></td><td>Seen by a healthy, trusted sensor</td><td>Sensor live, trust ≥ 60%</td></tr>
+      <tr><td><span class="badge low">LOW TRUST</span></td><td>A reading it doubts: shown, flagged, given less say</td><td>Noisy, disagreeing, or just reconnected</td></tr>
+      <tr><td><span class="badge inf">INFERRED</span></td><td>Estimated from the other sensors, with an error margin</td><td>Sensor off, frozen or untrusted</td></tr>
       <tr><td><span class="badge na">UNAVAILABLE</span></td><td>Nothing reliable to show</td><td>No basis for an estimate</td></tr>
     </table>
   </section>
-  <section class="panel">
-    <div class="panel-head"><h2>About the data</h2></div>
-    <p class="prose">The benchmark needs exact ground truth (true activity, true position, true fall times), which is only possible with a physically motivated simulator: a semi-Markov daily-routine model with continuous motion, room CO₂/heat physics, confounders (TV speech, dropped pans) and five fault types (offline, noisy, dark, frozen, drift). Sensors emit the same kind of features real edge devices produce (person-detector box and pose, audio event probabilities, geophone energy and localization, ambient readings), so real hardware plugs in through a feature adapter.</p>
-  </section>
 </main>
+
+<!-- End-of-story scorecard -->
+<div id="story-end" class="story-end hidden" role="dialog" aria-modal="true" aria-labelledby="se-title">
+  <div class="se-card">
+    <div class="se-kicker">What you just saw</div>
+    <h2 id="se-title">The camera was off. The fall was still caught.</h2>
+    <div class="se-grid">
+      <div class="se-stat good"><b id="se-us">—</b><span id="se-us-t">Anumaan alerted after the fall, with the camera off</span></div>
+      <div class="se-stat bad"><b id="se-them">—</b><span id="se-them-t">the typical camera monitor</span></div>
+      <div class="se-stat"><b id="se-pos">—</b><span id="se-pos-t">position error when it checked its own guess</span></div>
+      <div class="se-stat"><b id="se-bench">—</b><span id="se-bench-t">falls caught in testing with sensors failing</span></div>
+    </div>
+    <div class="se-actions">
+      <button class="btn primary" id="se-free">Break the sensors yourself</button>
+      <button class="btn" id="se-eval">See all the numbers</button>
+      <button class="btn" id="se-replay">Replay</button>
+      <button class="btn" id="se-close">Close</button>
+    </div>
+  </div>
+</div>
 
 <footer class="foot">SNH'26 · AI Track · SNH-AI-04 SenseFusion · <span id="ver"></span></footer>
 <script src="/static/app.js"></script>
