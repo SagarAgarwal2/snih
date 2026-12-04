@@ -164,10 +164,10 @@
   }
 
   // ------------------------------------------------------------ canvas utils
-  function fit(canvas, aspect, fixedH) {
+  function fit(canvas, aspect, fixedH, minH = 0) {
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth || canvas.width;
-    const h = fixedH ? canvas.clientHeight || Math.round(w * aspect) : Math.round(w * aspect);
+    const h = fixedH ? canvas.clientHeight || Math.round(w * aspect) : Math.max(minH, Math.round(w * aspect));
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
@@ -431,9 +431,10 @@
   // ------------------------------------------------------------ timeline
   function drawTimeline() {
     const c = $("#timeline");
-    const { ctx, w, h } = fit(c, 300 / 1400);
+    // never let the four sensor lanes get shorter than the 10 px labels (narrow windows, phones)
+    const { ctx, w, h } = fit(c, 300 / 1400, false, 210);
     ctx.clearRect(0, 0, w, h);
-    const L = 92, R = 8, T = 6;
+    const L = 86, R = 8, T = 6;
     const pw = w - L - R;
     const showTruth = document.body.classList.contains("show-truth");
     const sitH = Math.round(h * 0.34), truthH = showTruth ? 8 : 0, gap = 6;
@@ -446,7 +447,8 @@
     ctx.fillStyle = C.muted; ctx.textAlign = "left";
     ctx.fillText("SITUATION", 6, T + sitH / 2 + 4);
     if (showTruth) ctx.fillText("TRUTH", 6, T + sitH + gap + 7);
-    MODS.forEach((m, j) => ctx.fillText(MOD_LABEL[m].toUpperCase().slice(0, 13), 6, laneTop + j * laneH + laneH / 2 + 4));
+    const LANE_LABEL = { camera: "CAMERA", audio: "MICROPHONE", vibration: "FLOOR VIB.", ambient: "AMBIENT" };
+    MODS.forEach((m, j) => ctx.fillText(LANE_LABEL[m], 6, laneTop + j * laneH + laneH / 2 + 4));
     ctx.fillStyle = C.track;
     ctx.fillRect(L, T, pw, sitH);
     for (let j = 0; j < 4; j++) ctx.fillRect(L, laneTop + j * laneH + 2, pw, laneH - 4);
@@ -489,7 +491,7 @@
   // ------------------------------------------------------------ frame handler
   function onFrame(fr) {
     if (fr.error) { $("#caption-text").textContent = fr.error; return; }
-    if (fr.t < lastT) { history = []; alerts = []; trail = []; audit = []; $("#alert-list").innerHTML = ""; $("#recal-list").innerHTML = ""; disp.init = false; }
+    if (fr.t < lastT) { history = []; alerts = []; trail = []; audit = []; phoneReset(); $("#alert-list").innerHTML = ""; $("#recal-list").innerHTML = ""; disp.init = false; }
     lastT = fr.t;
     frame = fr;
     audit.push(auditRecord(fr));
@@ -516,7 +518,96 @@
     updateFallBanner(fr);
     pushAlerts(fr);
     pushReports(fr);
+    updatePhone(fr);
     drawTimeline();
+  }
+
+  // ------------------------------------------------------------ caregiver phone
+  // Turns engine output into what a family member would actually receive: few messages, plain words,
+  // and an honest "seen" vs "estimated" on every one. Sensor faults alone never ping the phone.
+  const RESIDENT = "Mum";
+  let ZONES_M = { bed: [0.96, 1.1], sofa: [1.2, 4.0], kitchen: [5.04, 1.0], door: [5.64, 4.6], table: [3.72, 3.1] };
+  const ZONE_PLACE = { bed: "in the bedroom", sofa: "in the living room", kitchen: "in the kitchen", door: "near the front door", table: "by the dining table" };
+  const STATE_PHRASE = {
+    empty: "Nobody is home", walking: `${RESIDENT} is moving around`, sitting: `${RESIDENT} is sitting`,
+    cooking: `${RESIDENT} is cooking`, resting: `${RESIDENT} is resting in bed`, fallen: `${RESIDENT} may be on the floor`,
+  };
+  const SHORT = { camera: "Camera", audio: "Mic", vibration: "Floor sensor", ambient: "Room sensor" };
+  let phone = { notes: [], lastSeen: null };
+
+  // lower-case a phrase for mid-sentence use without lower-casing the resident's name
+  const lc = (p) => (p.startsWith(RESIDENT) ? p : p[0].toLowerCase() + p.slice(1));
+  function phoneReset() { phone = { notes: [], lastSeen: null }; renderPhoneNotes(); }
+
+  function place(pos) {
+    if (!pos || pos.present < 0.5) return "at home";
+    let best = null, bd = 1e9;
+    for (const [k, [x, y]] of Object.entries(ZONES_M)) {
+      const d = Math.hypot(pos.x_m - x, pos.y_m - y);
+      if (d < bd) { bd = d; best = k; }
+    }
+    return bd < 1.8 ? ZONE_PLACE[best] : "at home";
+  }
+
+  function updatePhone(fr) {
+    const s = fr.situation, blind = fr.coverage && fr.coverage.blind;
+    // status pill: is the family actually covered right now?
+    const mon = $("#ph-mon");
+    const off = MODS.filter((m) => fr.sensors[m].status !== "LIVE");
+    if (blind) { mon.className = "ph-mon crit"; mon.textContent = "Not monitoring: no sensors"; }
+    else if (!off.length) { mon.className = "ph-mon ok"; mon.textContent = "All 4 sensors working"; }
+    else {
+      const word = { OFFLINE: "off", STUCK: "frozen", DEGRADED: "noisy", INCONSISTENT: "unreliable", RECOVERING: "reconnecting" };
+      mon.className = "ph-mon warn";
+      mon.textContent = `${off.map((m) => `${SHORT[m]} ${word[fr.sensors[m].status] || "unreliable"}`).join(", ")} · still monitoring`;
+    }
+    // "right now" line, with the basis spelled out
+    if (!blind) phone.lastSeen = { state: s.state, t: fr.t };
+    let now;
+    if (blind && phone.lastSeen) {
+      now = `Last known: ${lc(STATE_PHRASE[phone.lastSeen.state])}<small>${Math.round(fr.t - phone.lastSeen.t)} s ago · nothing can be seen right now</small>`;
+    } else {
+      const lead = s.confidence < 0.75 && s.state !== "empty" ? `Probably: ${lc(STATE_PHRASE[s.state])}` : STATE_PHRASE[s.state];
+      const camOn = fr.sensors.camera.provenance === "observed";
+      const basis = s.basis === "observed" ? "seen on camera" : camOn ? "estimated from the home's sensors" : "estimated from other sensors · camera off";
+      now = `${lead} ${place(fr.position)}<small>${basis}</small>`;
+    }
+    $("#ph-now").innerHTML = now;
+    // notifications, only for things a family member must act on or can stop worrying about
+    for (const a of fr.alerts) {
+      const where = place(fr.position);
+      let n = null;
+      if (a.kind === "fall" && a.basis === "inferred") {
+        n = { lvl: "warn", title: "Possible fall", tag: "inf", body: `${RESIDENT} may have fallen ${where}. The camera couldn't see it, so we're calling her to check. You're on standby.`, chips: [`Call ${RESIDENT}`, "I'll go"] };
+      } else if (a.kind === "fall" && /CONFIRMED/.test(a.text)) {
+        n = { lvl: "crit", title: "Fall confirmed", tag: "obs", body: `The camera now shows ${RESIDENT} on the floor ${where}. Please act now.`, chips: ["Call ambulance", "I'm on my way"] };
+      } else if (a.kind === "fall") {
+        n = { lvl: "crit", title: "Fall seen on camera", tag: "obs", body: `${RESIDENT} has fallen ${where}. Please act now.`, chips: ["Call ambulance", "I'm on my way"] };
+      } else if (a.kind === "fall_clear") {
+        n = { lvl: "ok", title: `${RESIDENT} is up again`, body: "The fall alert has been closed." };
+      } else if (a.kind === "coverage" && a.level === "critical") {
+        const last = phone.lastSeen ? lc(STATE_PHRASE[phone.lastSeen.state]) : "unknown";
+        n = { lvl: "crit", title: "Can't see the home", body: `Every sensor is offline. Last known: ${last}. Please check on ${RESIDENT}.`, chips: [`Call ${RESIDENT}`] };
+      } else if (a.kind === "coverage") {
+        n = { lvl: "ok", title: "Monitoring is back", body: "Sensors are reporting again." };
+      }
+      if (n) { n.t = a.t; phone.notes.unshift(n); }
+    }
+    if (phone.notes.length > 5) phone.notes.length = 5;
+    if (fr.alerts.length) renderPhoneNotes();
+  }
+
+  function renderPhoneNotes() {
+    const el = $("#ph-list");
+    if (!el) return;
+    el.innerHTML = phone.notes.length ? phone.notes.map((n) => `
+      <li class="ph-note ${n.lvl}">
+        <div class="ph-head"><b>${n.title}</b><span class="ph-time">${fmtT(n.t)}</span></div>
+        <div>${esc(n.body)}</div>
+        ${n.tag ? `<span class="ph-tag ${n.tag}">${n.tag === "inf" ? "ESTIMATED, NOT SEEN" : "SEEN ON CAMERA"}</span>` : ""}
+        ${n.chips ? `<div class="ph-chips" aria-hidden="true">${n.chips.map((c) => `<span>${c}</span>`).join("")}</div>` : ""}
+      </li>`).join("")
+      : `<li class="empty">Nothing to report. You only hear from us when something needs you, not every time a sensor hiccups.</li>`;
   }
 
   // ------------------------------------------------------------ audit log
@@ -628,15 +719,35 @@
     if (!bm) { $("#kpis").innerHTML = '<div class="panel">Benchmark not generated yet — run <code>python -m anumaan.benchmark</code>.</div>'; return; }
     const H = bm.headline;
     const pct = (v) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
-    const kpi = (label, main, cmp) => `<div class="kpi"><div class="k-label">${label}</div><div class="k-main">${main}</div><div class="k-cmp">${cmp}</div></div>`;
+    const CI = bm.headline_ci95 || {};
+    const FC = bm.fall_counts_under_faults || {};
+    const LAT = bm.fall_latency_anumaan;
+    const range = (ci, f) => (ci ? `95% range ${f(ci[0])}–${f(ci[1])}` : "");
+    const p1n = (v) => `${(v * 100).toFixed(1)}`;
+    const kpi = (label, main, ci, cmp) => `<div class="kpi"><div class="k-label">${label}</div><div class="k-main">${main}</div>${ci ? `<div class="k-ci">${ci}</div>` : ""}<div class="k-cmp">${cmp}</div></div>`;
+    const ciOf = (k, m = "anumaan") => (CI[k] ? CI[k][m] : null);
+    const fa = FC.anumaan, fs = FC.standard_zero_fill;
     $("#kpis").innerHTML = [
-      kpi("Situation accuracy under faults", pct(H.accuracy_under_faults.anumaan), `Standard ML <b>${pct(H.accuracy_under_faults.standard_zero_fill)}</b> · camera-only <b>${pct(H.accuracy_under_faults.camera_only)}</b>`),
-      kpi("Falls detected (≤10 s) under faults", pct(H.fall_recall_under_faults.anumaan), `Standard ML <b>${pct(H.fall_recall_under_faults.standard_zero_fill)}</b> · camera-only <b>${pct(H.fall_recall_under_faults.camera_only)}</b>`),
-      kpi("False fall alarms per hour", H.false_alarms_per_hour_under_faults.anumaan.toFixed(2), `Standard ML <b>${H.false_alarms_per_hour_under_faults.standard_zero_fill.toFixed(1)}</b> · last-value hold <b>${H.false_alarms_per_hour_under_faults.last_value_hold.toFixed(1)}</b>`),
-      kpi("Inference shown as observation", pct(H.false_observation_rate.anumaan), `Last-value hold <b>${pct(H.false_observation_rate.last_value_hold)}</b> · standard ML <b>${pct(H.false_observation_rate.standard_zero_fill)}</b>`),
-      kpi("Calibration error (ECE, lower is better)", H.ece_under_faults.anumaan.toFixed(3), `Standard ML <b>${H.ece_under_faults.standard_zero_fill.toFixed(3)}</b>`),
-      kpi("90% uncertainty bands hit truth", pct(H.interval90_coverage), `target 90% · reconstructed camera position during outages`),
+      kpi("Situation accuracy under faults", pct(H.accuracy_under_faults.anumaan),
+        range(ciOf("accuracy_under_faults"), (v) => `${p1n(v)}`) + (ciOf("accuracy_under_faults") ? "%" : ""),
+        `Standard ML <b>${pct(H.accuracy_under_faults.standard_zero_fill)}</b> · camera-only <b>${pct(H.accuracy_under_faults.camera_only)}</b>`),
+      kpi("Falls detected (≤10 s) under faults", fa ? `${fa.detected}/${fa.falls}` : pct(H.fall_recall_under_faults.anumaan),
+        fa ? `exact 95% range ${p1n(fa.exact_ci95[0])}–${p1n(fa.exact_ci95[1])}%` + (LAT ? (LAT.max_s === 0 ? " · every alert in the same 0.5 s update as the impact" : ` · alert within ${LAT.max_s} s`) : "") : "",
+        fs ? `Standard ML <b>${fs.detected}/${fs.falls}</b> · camera-only <b>${FC.camera_only.detected}/${FC.camera_only.falls}</b>`
+           : `Standard ML <b>${pct(H.fall_recall_under_faults.standard_zero_fill)}</b>`),
+      kpi("False fall alarms per hour", H.false_alarms_per_hour_under_faults.anumaan.toFixed(2),
+        range(ciOf("false_alarms_per_hour_under_faults"), (v) => v.toFixed(2)),
+        `Standard ML <b>${H.false_alarms_per_hour_under_faults.standard_zero_fill.toFixed(1)}</b> · last-value hold <b>${H.false_alarms_per_hour_under_faults.last_value_hold.toFixed(1)}</b>`),
+      kpi("Inference shown as observation", pct(H.false_observation_rate.anumaan), "",
+        `Last-value hold <b>${pct(H.false_observation_rate.last_value_hold)}</b> · standard ML <b>${pct(H.false_observation_rate.standard_zero_fill)}</b>`),
+      kpi("Calibration error (ECE, lower is better)", H.ece_under_faults.anumaan.toFixed(3),
+        range(ciOf("ece_under_faults"), (v) => v.toFixed(3)),
+        `Standard ML <b>${H.ece_under_faults.standard_zero_fill.toFixed(3)}</b>`),
+      kpi("90% uncertainty bands hit truth", pct(H.interval90_coverage),
+        CI.interval90_coverage ? `95% range ${p1n(CI.interval90_coverage[0])}–${p1n(CI.interval90_coverage[1])}%` : "",
+        `target 90% · reconstructed camera position during outages`),
     ].join("");
+    if (bm.ci_method) $("#kpi-note").textContent = `Ranges: ${bm.ci_method}; fall counts use an exact binomial interval. All seven failure scenarios, ${bm.config.episodes_per_scenario} held-out episodes each.`;
     const scen = Object.keys(bm.results);
     const table = (metric, title, better, fmt, note) => {
       const vals = scen.map((s) => bm.methods.map((m) => bm.results[s][m][metric]));
@@ -718,6 +829,8 @@
     });
     window.addEventListener("resize", () => { if (frame) drawTimeline(); });
     fetch("/api/health").then((r) => r.json()).then((h) => { $("#ver").textContent = `v${h.version}`; }).catch(() => {});
+    fetch("/api/config").then((r) => r.json()).then((c) => { if (c.room && c.room.zones) ZONES_M = c.room.zones; }).catch(() => {});
+    renderPhoneNotes();
   }
 
   readTheme();

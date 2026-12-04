@@ -131,98 +131,144 @@ def run_engine(b: ModelBundle, ep: Episode, use_health: bool) -> dict:
             "observed": observed}
 
 
-def metrics_for(eps: List[Episode], outs: List[dict]) -> dict:
-    y_all, pred_all, conf_all, correct_all = [], [], [], []
-    falls, detected, latency = 0, 0, []
-    false_alarms, hours = 0, 0.0
-    pos_err, pos_err_outage, pos_cov, pos_cov_outage = [], [], [], []
-    fo_num, fo_den = 0, 0
-    cover_hits, cover_n = 0, 0
-    for ep, o in zip(eps, outs):
-        P, valid = o["P"], o["valid"]
-        pred = np.where(valid, P.argmax(1), -1)
-        conf = P.max(1)
-        y_all.append(ep.y)
-        pred_all.append(pred)
-        conf_all.append(conf[valid])
-        correct_all.append((pred == ep.y)[valid])
-        # falls
-        alarm = valid & (P[:, IDX["fallen"]] >= 0.6)
-        for f in ep.falls:
-            falls += 1
-            hit = np.where(alarm[f:f + 20])[0]
-            if len(hit):
-                detected += 1
-                latency.append(hit[0] * 0.5)
-        rising = np.where(alarm & ~np.concatenate([[False], alarm[:-1]]))[0]
-        is_fallen = ep.y == IDX["fallen"]
-        for r in rising:
-            lo, hi = max(0, r - 4), min(ep.T, r + 5)
-            if not is_fallen[lo:hi].any():
-                false_alarms += 1
-        hours += ep.T * 0.5 / 3600
-        # position
-        present = ep.y != IDX["empty"]
-        cam_out = ep.mode["camera"] != "ok"
-        has = present & ~np.isnan(o["pos"][:, 0])
-        err = np.hypot((o["pos"][:, 0] - ep.pos[:, 0]) * ROOM_W_M, (o["pos"][:, 1] - ep.pos[:, 1]) * ROOM_H_M)
-        pos_err.extend(err[has])
-        pos_err_outage.extend(err[has & cam_out])
-        pos_cov.append((has.sum(), present.sum()))
-        pos_cov_outage.append(((has & cam_out).sum(), (present & cam_out).sum()))
-        if o.get("sigma") is not None:
-            inf = o["inferred_pos"] & present
-            zx = np.abs(o["pos"][:, 0] - ep.pos[:, 0]) / np.maximum(o["sigma"][:, 0], 1e-6)
-            zy = np.abs(o["pos"][:, 1] - ep.pos[:, 1]) / np.maximum(o["sigma"][:, 1], 1e-6)
-            cover_hits += int(((zx <= 1.645) & inf).sum() + ((zy <= 1.645) & inf).sum())
-            cover_n += int(2 * inf.sum())
-        # false observations
-        for m in MODALITIES:
-            faulty = np.isin(ep.mode[m], FAULTY_FOR_FALSE_OBS)
-            fo_den += int(faulty.sum())
-            fo_num += int((faulty & o["observed"][m]).sum())
+N_BINS = 10
 
-    y = np.concatenate(y_all)
-    pred = np.concatenate(pred_all)
-    conf = np.concatenate(conf_all)
-    correct = np.concatenate(correct_all)
+
+def episode_stats(ep: Episode, o: dict) -> dict:
+    """Additive per-episode totals; metrics (and bootstrap resamples) are built by summing these."""
+    P, valid = o["P"], o["valid"]
+    pred = np.where(valid, P.argmax(1), -1)
+    conf = P.max(1)[valid]
+    correct = (pred == ep.y)[valid].astype(float)
+    st = {"n": ep.T, "n_correct": int((pred == ep.y).sum())}
+    # confusion counts, last column = "no answer" (system unavailable)
+    cm = np.zeros((S, S + 1), dtype=np.int64)
+    np.add.at(cm, (ep.y, np.where(pred < 0, S, pred)), 1)
+    st["cm"] = cm
+    # calibration bins (same edges as before: (lo, hi])
+    b = np.clip(np.ceil(conf * N_BINS).astype(int) - 1, 0, N_BINS - 1)
+    st["bin_n"] = np.bincount(b, minlength=N_BINS)
+    st["bin_conf"] = np.bincount(b, weights=conf, minlength=N_BINS)
+    st["bin_correct"] = np.bincount(b, weights=correct, minlength=N_BINS)
+    # falls
+    alarm = valid & (P[:, IDX["fallen"]] >= 0.6)
+    st["falls"], st["detected"], st["latency"] = 0, 0, []
+    for f in ep.falls:
+        st["falls"] += 1
+        hit = np.where(alarm[f:f + 20])[0]
+        if len(hit):
+            st["detected"] += 1
+            st["latency"].append(hit[0] * 0.5)
+    rising = np.where(alarm & ~np.concatenate([[False], alarm[:-1]]))[0]
+    is_fallen = ep.y == IDX["fallen"]
+    st["false_alarms"] = sum(1 for r in rising if not is_fallen[max(0, r - 4):min(ep.T, r + 5)].any())
+    st["hours"] = ep.T * 0.5 / 3600
+    # position
+    present = ep.y != IDX["empty"]
+    cam_out = ep.mode["camera"] != "ok"
+    has = present & ~np.isnan(o["pos"][:, 0])
+    err = np.hypot((o["pos"][:, 0] - ep.pos[:, 0]) * ROOM_W_M, (o["pos"][:, 1] - ep.pos[:, 1]) * ROOM_H_M)
+    st["pos_err"] = (float(err[has].sum()), int(has.sum()))
+    st["pos_err_outage"] = (float(err[has & cam_out].sum()), int((has & cam_out).sum()))
+    st["pos_cov"] = (int(has.sum()), int(present.sum()))
+    st["pos_cov_outage"] = (int((has & cam_out).sum()), int((present & cam_out).sum()))
+    st["cover"] = (0, 0)
+    if o.get("sigma") is not None:
+        inf = o["inferred_pos"] & present
+        zx = np.abs(o["pos"][:, 0] - ep.pos[:, 0]) / np.maximum(o["sigma"][:, 0], 1e-6)
+        zy = np.abs(o["pos"][:, 1] - ep.pos[:, 1]) / np.maximum(o["sigma"][:, 1], 1e-6)
+        st["cover"] = (int(((zx <= 1.645) & inf).sum() + ((zy <= 1.645) & inf).sum()), int(2 * inf.sum()))
+    # observations presented while the sensor was offline/frozen
+    fo_num = fo_den = 0
+    for m in MODALITIES:
+        faulty = np.isin(ep.mode[m], FAULTY_FOR_FALSE_OBS)
+        fo_den += int(faulty.sum())
+        fo_num += int((faulty & o["observed"][m]).sum())
+    st["false_obs"] = (fo_num, fo_den)
+    return st
+
+
+def _pair_sum(stats: List[dict], key: str):
+    return sum(s[key][0] for s in stats), sum(s[key][1] for s in stats)
+
+
+def metrics_from_stats(stats: List[dict]) -> dict:
+    n = sum(s["n"] for s in stats)
+    cm = sum(s["cm"] for s in stats)
     f1s = []
-    for s in range(S):
-        tp = np.sum((pred == s) & (y == s))
-        fp = np.sum((pred == s) & (y != s))
-        fn = np.sum((pred != s) & (y == s))
+    for c in range(S):
+        tp = cm[c, c]
+        fp = cm[:, c].sum() - tp
+        fn = cm[c, :].sum() - tp
         if tp + fn > 0:
             f1s.append(2 * tp / max(2 * tp + fp + fn, 1))
+    bin_n = sum(s["bin_n"] for s in stats)
+    bin_conf = sum(s["bin_conf"] for s in stats)
+    bin_correct = sum(s["bin_correct"] for s in stats)
+    n_valid = bin_n.sum()
     ece = 0.0
-    if len(conf):
-        bins = np.linspace(0, 1, 11)
-        for lo, hi in zip(bins[:-1], bins[1:]):
-            sel = (conf > lo) & (conf <= hi)
-            if sel.any():
-                ece += sel.mean() * abs(conf[sel].mean() - correct[sel].mean())
-    cov = sum(a for a, _ in pos_cov) / max(sum(b for _, b in pos_cov), 1)
-    cov_o = sum(a for a, _ in pos_cov_outage) / max(sum(b for _, b in pos_cov_outage), 1)
+    if n_valid:
+        nz = bin_n > 0
+        ece = float(np.sum(bin_n[nz] / n_valid * np.abs(bin_conf[nz] / bin_n[nz] - bin_correct[nz] / bin_n[nz])))
+    falls = sum(s["falls"] for s in stats)
+    detected = sum(s["detected"] for s in stats)
+    latency = [x for s in stats for x in s["latency"]]
+    hours = sum(s["hours"] for s in stats)
+    pe, pn = _pair_sum(stats, "pos_err")
+    po, pon = _pair_sum(stats, "pos_err_outage")
+    ca, cb = _pair_sum(stats, "pos_cov")
+    oa, ob = _pair_sum(stats, "pos_cov_outage")
+    ch, cn = _pair_sum(stats, "cover")
+    fo_num, fo_den = _pair_sum(stats, "false_obs")
     return {
-        "accuracy": round(float((pred == y).mean()), 4),
+        "accuracy": round(float(sum(s["n_correct"] for s in stats) / n), 4),
         "macro_f1": round(float(np.mean(f1s)), 4),
         "fall_recall": round(detected / falls, 4) if falls else None,
         "fall_latency_s": round(float(np.mean(latency)), 2) if latency else None,
-        "false_alarms_per_hour": round(false_alarms / hours, 2),
+        "fall_latency_max_s": round(float(np.max(latency)), 2) if latency else None,
+        "false_alarms_per_hour": round(sum(s["false_alarms"] for s in stats) / hours, 2),
         "ece": round(float(ece), 4),
-        "position_error_m": round(float(np.mean(pos_err)), 3) if pos_err else None,
-        "position_coverage": round(float(cov), 4),
-        "position_error_outage_m": round(float(np.mean(pos_err_outage)), 3) if pos_err_outage else None,
-        "position_coverage_outage": round(float(cov_o), 4),
+        "position_error_m": round(pe / pn, 3) if pn else None,
+        "position_coverage": round(ca / max(cb, 1), 4),
+        "position_error_outage_m": round(po / pon, 3) if pon else None,
+        "position_coverage_outage": round(oa / max(ob, 1), 4),
         "false_observation_rate": round(fo_num / fo_den, 4) if fo_den else None,
-        "interval90_coverage": round(cover_hits / cover_n, 4) if cover_n else None,
+        "interval90_coverage": round(ch / cn, 4) if cn else None,
     }
+
+
+def metrics_for(eps: List[Episode], outs: List[dict]) -> dict:
+    return metrics_from_stats([episode_stats(ep, o) for ep, o in zip(eps, outs)])
+
+
+def bootstrap_headline(stats, metric_keys, methods=METHODS, n_boot=2000, seed=7):
+    """95% intervals for the scenario-averaged headline metrics, resampling episodes within each scenario."""
+    rng = np.random.default_rng(seed)
+    out = {}
+    for name, (metric, keys) in metric_keys.items():
+        out[name] = {}
+        for mth in methods:
+            draws = []
+            for _ in range(n_boot):
+                vals = []
+                for k in keys:
+                    st = stats[k][mth]
+                    idx = rng.integers(0, len(st), len(st))
+                    v = metrics_from_stats([st[i] for i in idx])[metric]
+                    if v is not None:
+                        vals.append(v)
+                if vals:
+                    draws.append(np.mean(vals))
+            out[name][mth] = ([round(float(np.percentile(draws, 2.5)), 4), round(float(np.percentile(draws, 97.5)), 4)]
+                              if draws else None)
+    return out
 
 
 def main():
     t0 = time.time()
     b = ModelBundle.load()
     rng = np.random.default_rng(123)
-    results, info = {}, {}
+    results, info, stats = {}, {}, {}
     for si, (key, (label, faults)) in enumerate(SCENARIOS.items()):
         eps = []
         for i in range(N_EP):
@@ -235,7 +281,8 @@ def main():
                 outs[k].append(v)
             outs["anumaan_no_health"].append(run_engine(b, ep, use_health=False))
             outs["anumaan"].append(run_engine(b, ep, use_health=True))
-        results[key] = {mth: metrics_for(eps, outs[mth]) for mth in METHODS}
+        stats[key] = {mth: [episode_stats(ep, o) for ep, o in zip(eps, outs[mth])] for mth in METHODS}
+        results[key] = {mth: metrics_from_stats(stats[key][mth]) for mth in METHODS}
         info[key] = {"label": label, "faults": [list(f) for f in faults]}
         a = results[key]
         print(f"[{time.time() - t0:5.0f}s] {label:32s} acc: " +
@@ -260,12 +307,38 @@ def main():
         "interval90_coverage": avg("anumaan", "interval90_coverage",
                                    ["camera_offline", "camera_audio_offline", "camera_dark", "camera_frozen", "chaos"]),
     }
+    cam_keys = ["camera_offline", "camera_audio_offline", "camera_dark", "camera_frozen", "chaos"]
+    t_b = time.time()
+    headline_ci = bootstrap_headline(stats, {
+        "accuracy_under_faults": ("accuracy", fault_keys),
+        "fall_recall_under_faults": ("fall_recall", fault_keys),
+        "false_alarms_per_hour_under_faults": ("false_alarms_per_hour", fault_keys),
+        "false_observation_rate": ("false_observation_rate", fault_keys),
+        "ece_under_faults": ("ece", fault_keys),
+    })
+    headline_ci["interval90_coverage"] = bootstrap_headline(
+        stats, {"x": ("interval90_coverage", cam_keys)}, methods=["anumaan"])["x"]["anumaan"]
+    print(f"bootstrap intervals in {time.time() - t_b:.0f}s", flush=True)
+    all_lat = [x for k in fault_keys for st in stats[k]["anumaan"] for x in st["latency"]]
+    fall_latency = {"mean_s": round(float(np.mean(all_lat)), 2), "max_s": round(float(np.max(all_lat)), 2),
+                    "share_same_tick": round(float(np.mean(np.array(all_lat) == 0)), 4), "n": len(all_lat),
+                    "tick_s": 0.5}
+    from scipy.stats import beta  # training/benchmark environment only
+    fall_counts = {}
+    for mth in METHODS:
+        d = sum(st["detected"] for k in fault_keys for st in stats[k][mth])
+        n = sum(st["falls"] for k in fault_keys for st in stats[k][mth])
+        lo = float(beta.ppf(0.025, d, n - d + 1)) if d > 0 else 0.0
+        hi = float(beta.ppf(0.975, d + 1, n - d)) if d < n else 1.0
+        fall_counts[mth] = {"detected": d, "falls": n, "exact_ci95": [round(lo, 4), round(hi, 4)]}
     out = {
         "generated": time.strftime("%Y-%m-%d %H:%M"),
         "config": {"episodes_per_scenario": N_EP, "episode_s": T_EP * 0.5, "fault_window_s": [W0 * 0.5, W1 * 0.5],
                    "falls_per_episode": 1, "seeds": "held-out (never used in training)"},
         "methods": METHODS, "method_labels": METHOD_LABELS,
         "scenarios": info, "results": results, "headline": headline,
+        "headline_ci95": headline_ci, "fall_latency_anumaan": fall_latency, "fall_counts_under_faults": fall_counts,
+        "ci_method": "percentile bootstrap, 2000 resamples of episodes within each scenario",
         "seconds": round(time.time() - t0, 1),
     }
     ARTIFACT_DIR.mkdir(exist_ok=True)

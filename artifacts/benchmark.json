@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-04 01:24",
+  "generated": "2026-12-04 15:26",
   "config": {
     "episodes_per_scenario": 14,
     "episode_s": 500.0,
@@ -138,6 +138,7 @@
         "macro_f1": 0.9731,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 5.14,
         "ece": 0.0196,
         "position_error_m": 0.083,
@@ -152,6 +153,7 @@
         "macro_f1": 0.9731,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 5.14,
         "ece": 0.0196,
         "position_error_m": 0.083,
@@ -166,6 +168,7 @@
         "macro_f1": 0.9763,
         "fall_recall": 0.8333,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0173,
         "position_error_m": 0.083,
@@ -180,6 +183,7 @@
         "macro_f1": 0.9782,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0161,
         "position_error_m": 0.083,
@@ -194,6 +198,7 @@
         "macro_f1": 0.9783,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0161,
         "position_error_m": 0.083,
@@ -210,6 +215,7 @@
         "macro_f1": 0.5514,
         "fall_recall": 0.0,
         "fall_latency_s": null,
+        "fall_latency_max_s": null,
         "false_alarms_per_hour": 0.0,
         "ece": 0.5079,
         "position_error_m": 0.083,
@@ -224,6 +230,7 @@
         "macro_f1": 0.6423,
         "fall_recall": 0.6429,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 1.03,
         "ece": 0.2632,
         "position_error_m": 1.035,
@@ -238,6 +245,7 @@
         "macro_f1": 0.5389,
         "fall_recall": 0.0,
         "fall_latency_s": null,
+        "fall_latency_max_s": null,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0006,
         "position_error_m": 0.083,
@@ -252,6 +260,7 @@
         "macro_f1": 0.9396,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0463,
         "position_error_m": 0.2,
@@ -266,6 +275,7 @@
         "macro_f1": 0.9397,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0463,
         "position_error_m": 0.201,
@@ -282,6 +292,7 @@
         "macro_f1": 0.3836,
         "fall_recall": 0.0,
         "fall_latency_s": null,
+        "fall_latency_max_s": null,
         "false_alarms_per_hour": 0.0,
         "ece": 0.591,
         "position_error_m": 0.083,
@@ -296,6 +307,7 @@
         "macro_f1": 0.5246,
         "fall_recall": 0.0,
         "fall_latency_s": null,
+        "fall_latency_max_s": null,
         "false_alarms_per_hour": 0.0,
         "ece": 0.3416,
         "position_error_m": 1.027,
@@ -310,6 +322,7 @@
         "macro_f1": 0.4876,
         "fall_recall": 0.0,
         "fall_latency_s": null,
+        "fall_latency_max_s": null,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0007,
         "position_error_m": 0.083,
@@ -324,6 +337,7 @@
         "macro_f1": 0.8853,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.51,
         "ece": 0.0953,
         "position_error_m": 0.155,
@@ -338,6 +352,7 @@
         "macro_f1": 0.8857,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.51,
         "ece": 0.0951,
         "position_error_m": 0.156,
@@ -354,6 +369,7 @@
         "macro_f1": 0.8477,
         "fall_recall": 1.0,
         "fall_latency_s": 0.11,
+        "fall_latency_max_s": 1.0,
         "false_alarms_per_hour": 18.51,
         "ece": 0.0943,
         "position_error_m": 0.748,
@@ -368,6 +384,7 @@
         "macro_f1": 0.8477,
         "fall_recall": 1.0,
         "fall_latency_s": 0.11,
+        "fall_latency_max_s": 1.0,
         "false_alarms_per_hour": 18.51,
         "ece": 0.0943,
         "position_error_m": 0.748,
@@ -382,6 +399,7 @@
         "macro_f1": 0.6878,
         "fall_recall": 1.0,
         "fall_latency_s": 1.04,
+        "fall_latency_max_s": 6.0,
         "false_alarms_per_hour": 4.63,
         "ece": 0.3169,
         "position_error_m": 0.748,
@@ -396,6 +414,7 @@
         "macro_f1": 0.9662,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0213,
         "position_error_m": 0.748,
@@ -410,6 +429,7 @@
         "macro_f1": 0.9567,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0338,
         "position_error_m": 0.176,
@@ -426,6 +446,7 @@
         "macro_f1": 0.6002,
         "fall_recall": 0.4286,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 3.6,
         "ece": 0.3886,
         "position_error_m": 1.619,
@@ -440,6 +461,7 @@
         "macro_f1": 0.6002,
         "fall_recall": 0.4286,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 3.6,
         "ece": 0.3886,
         "position_error_m": 1.619,
@@ -454,6 +476,7 @@
         "macro_f1": 0.4886,
         "fall_recall": 0.0,
         "fall_latency_s": null,
+        "fall_latency_max_s": null,
         "false_alarms_per_hour": 0.0,
         "ece": 0.4306,
         "position_error_m": 1.619,
@@ -468,6 +491,7 @@
         "macro_f1": 0.8982,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 1.54,
         "ece": 0.0927,
         "position_error_m": 1.619,
@@ -482,6 +506,7 @@
         "macro_f1": 0.9566,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0419,
         "position_error_m": 0.138,
@@ -498,6 +523,7 @@
         "macro_f1": 0.9502,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 7.71,
         "ece": 0.0195,
         "position_error_m": 0.083,
@@ -512,6 +538,7 @@
         "macro_f1": 0.9502,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 7.71,
         "ece": 0.0195,
         "position_error_m": 0.083,
@@ -526,6 +553,7 @@
         "macro_f1": 0.9659,
         "fall_recall": 0.8462,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0179,
         "position_error_m": 0.083,
@@ -540,6 +568,7 @@
         "macro_f1": 0.9611,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.51,
         "ece": 0.0197,
         "position_error_m": 0.083,
@@ -554,6 +583,7 @@
         "macro_f1": 0.9684,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0165,
         "position_error_m": 0.083,
@@ -570,6 +600,7 @@
         "macro_f1": 0.9635,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 4.63,
         "ece": 0.0221,
         "position_error_m": 0.082,
@@ -584,6 +615,7 @@
         "macro_f1": 0.9635,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 4.63,
         "ece": 0.0221,
         "position_error_m": 0.082,
@@ -598,6 +630,7 @@
         "macro_f1": 0.9766,
         "fall_recall": 0.9231,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.0146,
         "position_error_m": 0.082,
@@ -612,6 +645,7 @@
         "macro_f1": 0.9726,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 11.83,
         "ece": 0.0148,
         "position_error_m": 0.082,
@@ -626,6 +660,7 @@
         "macro_f1": 0.9771,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 0.0,
         "ece": 0.014,
         "position_error_m": 0.082,
@@ -642,6 +677,7 @@
         "macro_f1": 0.5883,
         "fall_recall": 0.6154,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 25.71,
         "ece": 0.413,
         "position_error_m": 0.539,
@@ -656,6 +692,7 @@
         "macro_f1": 0.6908,
         "fall_recall": 0.9231,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 32.4,
         "ece": 0.2564,
         "position_error_m": 0.897,
@@ -670,6 +707,7 @@
         "macro_f1": 0.6064,
         "fall_recall": 0.6154,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 7.2,
         "ece": 0.2595,
         "position_error_m": 0.539,
@@ -684,6 +722,7 @@
         "macro_f1": 0.8306,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 12.34,
         "ece": 0.1573,
         "position_error_m": 0.441,
@@ -698,6 +737,7 @@
         "macro_f1": 0.9464,
         "fall_recall": 1.0,
         "fall_latency_s": 0.0,
+        "fall_latency_max_s": 0.0,
         "false_alarms_per_hour": 2.06,
         "ece": 0.0326,
         "position_error_m": 0.345,
@@ -754,5 +794,171 @@
     },
     "interval90_coverage": 0.9088
   },
-  "seconds": 77.4
+  "headline_ci95": {
+    "accuracy_under_faults": {
+      "standard_zero_fill": [
+        0.6857,
+        0.7181
+      ],
+      "last_value_hold": [
+        0.774,
+        0.8138
+      ],
+      "camera_only": [
+        0.6278,
+        0.6527
+      ],
+      "anumaan_no_health": [
+        0.9169,
+        0.9474
+      ],
+      "anumaan": [
+        0.9433,
+        0.9711
+      ]
+    },
+    "fall_recall_under_faults": {
+      "standard_zero_fill": [
+        0.5235,
+        0.6326
+      ],
+      "last_value_hold": [
+        0.6599,
+        0.7653
+      ],
+      "camera_only": [
+        0.4286,
+        0.5336
+      ],
+      "anumaan_no_health": [
+        1.0,
+        1.0
+      ],
+      "anumaan": [
+        1.0,
+        1.0
+      ]
+    },
+    "false_alarms_per_hour_under_faults": {
+      "standard_zero_fill": [
+        5.6571,
+        11.9029
+      ],
+      "last_value_hold": [
+        6.6129,
+        13.0804
+      ],
+      "camera_only": [
+        0.3671,
+        3.3057
+      ],
+      "anumaan_no_health": [
+        2.7171,
+        4.9957
+      ],
+      "anumaan": [
+        0.0729,
+        0.7343
+      ]
+    },
+    "false_observation_rate": {
+      "standard_zero_fill": [
+        0.3846,
+        0.3846
+      ],
+      "last_value_hold": [
+        1.0,
+        1.0
+      ],
+      "camera_only": [
+        0.3846,
+        0.3846
+      ],
+      "anumaan_no_health": [
+        0.3846,
+        0.3846
+      ],
+      "anumaan": [
+        0.0016,
+        0.0016
+      ]
+    },
+    "ece_under_faults": {
+      "standard_zero_fill": [
+        0.2744,
+        0.307
+      ],
+      "last_value_hold": [
+        0.1787,
+        0.2184
+      ],
+      "camera_only": [
+        0.1356,
+        0.1615
+      ],
+      "anumaan_no_health": [
+        0.0486,
+        0.0795
+      ],
+      "anumaan": [
+        0.0275,
+        0.0541
+      ]
+    },
+    "interval90_coverage": [
+      0.8887,
+      0.9281
+    ]
+  },
+  "fall_latency_anumaan": {
+    "mean_s": 0.0,
+    "max_s": 0.0,
+    "share_same_tick": 1.0,
+    "n": 94,
+    "tick_s": 0.5
+  },
+  "fall_counts_under_faults": {
+    "standard_zero_fill": {
+      "detected": 54,
+      "falls": 94,
+      "exact_ci95": [
+        0.4682,
+        0.6759
+      ]
+    },
+    "last_value_hold": {
+      "detected": 67,
+      "falls": 94,
+      "exact_ci95": [
+        0.6102,
+        0.8014
+      ]
+    },
+    "camera_only": {
+      "detected": 45,
+      "falls": 94,
+      "exact_ci95": [
+        0.3746,
+        0.5843
+      ]
+    },
+    "anumaan_no_health": {
+      "detected": 94,
+      "falls": 94,
+      "exact_ci95": [
+        0.9615,
+        1.0
+      ]
+    },
+    "anumaan": {
+      "detected": 94,
+      "falls": 94,
+      "exact_ci95": [
+        0.9615,
+        1.0
+      ]
+    }
+  },
+  "ci_method": "percentile bootstrap, 2000 resamples of episodes within each scenario",
+  "seconds": 93.1
 }

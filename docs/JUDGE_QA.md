@@ -44,6 +44,12 @@ That is a benchmark scenario: camera and microphone offline for 5 minutes. Resul
 - Position error 0.20 m.
 - The 90% uncertainty band contained the true position 97% of the time.
 
+**Q: Couldn't 95.8% just be a lucky set of test episodes?**
+Every headline number has a 95% range from resampling the test episodes 2,000 times: accuracy 94.3–97.1% against standard ML's 68.6–71.8%, and false alarms 0.07–0.73 per hour against 5.7–11.9. The ranges don't come close to overlapping. For falls, an exact binomial interval on 94 of 94 gives 96.2–100%.
+
+**Q: Your fall alert delay is zero. Really?**
+At the system's resolution, yes: all 94 alerts fired in the same 0.5 s update as the impact, because the microphone and floor sensor register the impact itself. On real hardware, the audio or pose model's own processing time comes on top of that. We state it as "same update", not "zero latency".
+
 **Q: Which scenario is weakest?**
 Cascading failures, where four faults overlap. Accuracy is still 96.4% and every fall is still caught. But false alarms rise to 2.1 per hour, position error to 0.49 m, and the 90% band only covers 82%. We report this rather than hide it, and it is the first target for per-home calibration.
 
@@ -96,13 +102,13 @@ Hand-set: only the alert on/off levels (fall at P ≥ 0.6, clear below 0.2) and 
 ## Users, privacy, safety
 
 **Q: Who uses this, and what do they see?**
-Families and caregivers see a status, a confidence, an explanation in words, and alerts that say whether they are confirmed or need checking. Operators can export an audit log: every decision with its evidence, sensor trust scores and observed or inferred tags, as JSON, from the Alerts panel.
+Families see the **Family's phone** view: a status line ("Camera off · still monitoring"), what's happening in plain words with "seen on camera" or "estimated", and only messages that need them: possible fall (estimated, we're checking), fall confirmed (act now), can't see the home. Routine sensor faults never ping the phone. Caregivers and operators get the full dashboard. Operators can export an audit log: every decision with its evidence, sensor trust scores and observed or inferred tags, as JSON, from the Alerts panel.
 
 **Q: Privacy? There's a camera in someone's home.**
 Only features leave the device: presence, position, posture and motion level, never video. The point of the project is that monitoring keeps working without the camera. It can be switched off in bathrooms, bedrooms or at night, and the microphone, floor and ambient sensors still catch falls (100% recall in the camera-offline scenarios).
 
 **Q: What if it misses a fall, or raises a false alarm?**
-Both are measured. Under faults, it detected 100% of the 94 real falls inside failure windows with 0.37 false alarms per hour. Standard ML detected 57.8% with 8.6 false alarms per hour. Because inferred alerts ask for verification first, a false inferred alarm costs a check-in call, not an ambulance.
+Both are measured. Under faults, it detected all 94 real falls inside failure windows (exact 95% range 96.2–100%) with 0.37 false alarms per hour. Standard ML detected 54 of 94 with 8.6 false alarms per hour. Because inferred alerts ask for verification first, a false inferred alarm costs a check-in call, not an ambulance.
 
 ---
 

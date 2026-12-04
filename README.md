@@ -44,19 +44,22 @@ Beyond the brief:
 - **Safety escalation tied to the basis:** an inferred fall triggers verification (call the resident, caregiver on standby); an observed fall escalates directly.
 - **Event-aware transitions (IO-HMM):** trained fall-onset detectors raise the fall-transition probability at the moment of an impact, so falls from sitting or lying are caught too.
 - **Total-loss alarm:** if every sensor is offline or untrusted for 1 s, a critical *NO SENSOR COVERAGE* alert names the last sensed situation and asks for a check-in; the situation badge shows how long it has lasted, and confidence visibly fades instead of coasting.
+- **Caregiver phone view:** a live phone mock-up shows what the family actually receives, in plain words: "Possible fall, estimated, not seen: we're calling her to check" vs "Fall confirmed by camera: please act now" vs "Can't see the home". It stays quiet for routine sensor faults (only a status line changes), so families aren't trained to ignore it.
 - **Downloadable audit log:** one click in the Alerts panel exports the last 20 minutes of decisions as JSON: each with its evidence, every sensor's status, trust and provenance, reconstructed values with uncertainty, alerts, and self-check reports, plus a summary (share of time inferred, per-sensor status shares, fall alerts and their basis). Demo-only metadata (injected faults, ground truth) is kept in a separate, labelled field.
 
 ## Results
 
 Benchmark on **held-out** simulated episodes (14 per scenario, 500 s each; 94 real falls across the 7 failure scenarios). Each scenario injects a failure for 5 minutes, with a real fall inside the failure window. Every method uses the same trained components; only the handling of failures differs. Reproduce with `python -m anumaan.benchmark`.
 
-| Averaged over the 7 failure scenarios | Standard ML (zero-fill) | Last-value hold | Camera-only | **Anumaan** |
+| Averaged over the 7 failure scenarios (95% range in small print) | Standard ML (zero-fill) | Last-value hold | Camera-only | **Anumaan** |
 |---|---|---|---|---|
-| Situation accuracy | 70.2% | 79.4% | 64.1% | **95.8%** |
-| Falls detected within 10 s | 57.8% | 71.4% | 48.4% | **100%** |
-| False fall alarms per hour | 8.59 | 9.70 | 1.69 | **0.37** |
+| Situation accuracy | 70.2% <sub>68.6–71.8</sub> | 79.4% <sub>77.4–81.4</sub> | 64.1% <sub>62.8–65.3</sub> | **95.8%** <sub>94.3–97.1</sub> |
+| Falls detected within 10 s (all 7 scenarios) | 54/94 <sub>46.8–67.6%</sub> | 67/94 <sub>61.0–80.1%</sub> | 45/94 <sub>37.5–58.4%</sub> | **94/94** <sub>96.2–100.0%</sub> |
+| False fall alarms per hour | 8.59 <sub>5.66–11.90</sub> | 9.70 <sub>6.61–13.08</sub> | 1.69 <sub>0.37–3.31</sub> | **0.37** <sub>0.07–0.73</sub> |
 | Offline or frozen data shown as a live observation | 38.5% | 100% | 38.5% | **0.16%** |
-| Calibration error (ECE, lower is better) | 0.291 | 0.198 | 0.149 | **0.040** |
+| Calibration error (ECE, lower is better) | 0.291 <sub>0.274–0.307</sub> | 0.198 <sub>0.179–0.218</sub> | 0.149 <sub>0.136–0.162</sub> | **0.040** <sub>0.028–0.054</sub> |
+
+Ranges: percentile bootstrap over episodes (2,000 resamples); fall counts use an exact binomial interval. Every one of Anumaan's 94 fall alerts fired in the **same 0.5 s update** as the impact (the system's time resolution). Reconstructed positions: the 90% band contained the truth **90.9%** of the time (95% range 88.9–92.8%).
 
 The 0.16% is the one tick a frozen sensor needs before it can be told apart from coincidence: a frozen sensor is rejected on its 3rd identical reading. An offline sensor is never shown as observed.
 
@@ -194,6 +197,10 @@ tests/           behavioural tests (honesty contract, faults, falls, recalibrati
 - **Live browser mode:** webcam + microphone + phone accelerometer as real inputs.
 - **Personalisation:** per-home transition statistics and calibration learned online.
 - **More modalities:** wearables, bed-pressure mats, smart plugs. The engine needs no changes.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
 
 ## Tech stack
 

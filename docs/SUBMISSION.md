@@ -32,6 +32,7 @@ Anumaan fuses four sensors (camera, microphone, floor vibration, ambient CO₂/t
 - Fall detection that keeps working with the camera, or camera + microphone, offline
 - Self-check report on reconnect (position error, posture, state, calibration update)
 - Safety escalation that depends on the basis (verify an inferred fall, escalate an observed one)
+- Caregiver phone view: what the family receives, in plain words, with "estimated, not seen" vs "seen on camera" on every message; routine sensor faults never ping the phone
 - Total-loss alarm: "NO SENSOR COVERAGE" within 1 s if every sensor fails, naming the last sensed situation
 - One-click audit log export (every decision with its evidence, sensor trust and observed/inferred tags, as JSON)
 - Live dashboard with a 2-minute guided demo, free mode with fault-injection buttons, ground-truth toggle
@@ -44,11 +45,11 @@ Python, NumPy, scikit-learn (training), numpy-only inference runtime, FastAPI + 
 Sensor streams → health & trust monitor (availability, liveness, roughness against a calibrated normal, cross-modal residual z-score, probation) → fusion (trust-weighted product of experts × IO-HMM temporal prior with fall-onset hazard) → reconstruction (5-member MLP ensembles per sensor; ensemble disagreement + outage-length-aware residual, scaled for 90% coverage) → provenance tagging, explanations and alerts → dashboard/API. On reconnect: self-check of outage inferences and online uncertainty re-scaling. Reconstructions are never fed back as evidence, so the system can't grow confident from its own guesses.
 
 ## Results (held-out benchmark: 7 failure scenarios, 98 episodes, 94 real falls inside the failure windows)
-- Situation accuracy under faults: **95.8%** (standard ML 70.2%, camera-only 64.1%)
-- Falls detected within 10 s: **100%** (standard ML 57.8%, camera-only 48.4%)
-- False fall alarms: **0.37/hour** (standard ML 8.6/hour)
+- Situation accuracy under faults: **95.8%** (95% range 94.3–97.1%; standard ML 70.2%, camera-only 64.1%)
+- Falls detected within 10 s: **94 of 94** (exact 95% range 96.2–100%; standard ML 54 of 94, camera-only 45 of 94), every alert in the same 0.5 s update as the impact
+- False fall alarms: **0.37/hour** (95% range 0.07–0.73; standard ML 8.6/hour)
 - Offline/frozen data presented as live: **0.16%** (last-value hold 100%, standard ML 38.5%)
-- Calibration error (ECE): **0.040** (standard ML 0.291)
+- Calibration error (ECE): **0.040** (95% range 0.028–0.054; standard ML 0.291)
 - 90% uncertainty bands contain the truth **90.9%** of the time
 - Efficiency: **0.61 ms per update** (about 770× faster than real time, so one CPU core can follow about 770 homes), **1.2 MB** of models, numpy-only runtime
 

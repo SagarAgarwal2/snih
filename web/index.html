@@ -125,6 +125,20 @@
       <ul id="alert-list" class="alert-list"></ul>
     </section>
 
+    <!-- Caregiver phone -->
+    <section class="panel phone-panel" aria-label="What the family's phone shows">
+      <div class="panel-head"><h2>Family's phone</h2><span class="hint">what the caregiver receives</span></div>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <div class="ph-app">
+          <div class="ph-app-name"><i class="ph-logo"></i>Anumaan · Mum's home</div>
+          <span class="ph-mon ok" id="ph-mon">All 4 sensors working</span>
+        </div>
+        <div class="ph-now" id="ph-now">Connecting…</div>
+        <ul class="ph-list" id="ph-list"></ul>
+      </div>
+    </section>
+
     <!-- Timeline -->
     <section class="panel timeline">
       <div class="panel-head">
@@ -154,6 +168,7 @@
     <p>Benchmark on <b>held-out</b> episodes the models never saw. Each scenario injects a sensor failure for 5 minutes and forces a real fall inside the failure window. Same trained components for every method; only the handling of missing, degraded and frozen sensors differs.</p>
   </section>
   <div id="kpis" class="kpis"></div>
+  <p class="kpi-note" id="kpi-note"></p>
   <section class="panel" id="perf-panel">
     <div class="panel-head"><h2>Efficiency &amp; scale</h2><span class="hint" id="perf-hw"></span></div>
     <div id="perf" class="perf-grid"></div>
