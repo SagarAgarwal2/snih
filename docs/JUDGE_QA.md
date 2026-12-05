@@ -44,8 +44,11 @@ That is a benchmark scenario: camera and microphone offline for 5 minutes. Resul
 - Position error 0.20 m.
 - The 90% uncertainty band contained the true position 97% of the time.
 
+**Q: Your "standard ML" baseline just fills missing sensors with zeros. Isn't that a straw man?**
+We added the usual modern fix as a sixth method: the same kind of fused model, trained with whole sensors randomly switched off and told which ones are missing (modality dropout). It is much better than zero-fill: 88.5% accuracy and 87 of 94 falls. But it has no health monitor, so a sensor that is frozen, dark or noisy still counts as present, and it raises about 31 false alarms an hour (most in the cascading-failure scenario). Anumaan: 95.8%, 94 of 94, 0.37 an hour. The gap is the health monitor plus honest labels, not a weak opponent.
+
 **Q: Couldn't 95.8% just be a lucky set of test episodes?**
-Every headline number has a 95% range from resampling the test episodes 2,000 times: accuracy 94.3–97.1% against standard ML's 68.6–71.8%, and false alarms 0.07–0.73 per hour against 5.7–11.9. The ranges don't come close to overlapping. For falls, an exact binomial interval on 94 of 94 gives 96.2–100%.
+Every headline number has a 95% range from resampling the test episodes 2,000 times: accuracy 94.4–97.1% against standard ML's 68.6–71.8%, and false alarms 0.07–0.73 per hour against 5.7–11.8. The ranges don't come close to overlapping. For falls, an exact binomial interval on 94 of 94 gives 96.2–100%, so the honest claim is "at least 96%", not "100%".
 
 **Q: Your fall alert delay is zero. Really?**
 At the system's resolution, yes: all 94 alerts fired in the same 0.5 s update as the impact, because the microphone and floor sensor register the impact itself. On real hardware, the audio or pose model's own processing time comes on top of that. We state it as "same update", not "zero latency".
@@ -83,7 +86,7 @@ The simulator is physics-based (daily-routine model, continuous motion, CO₂ an
 The engine consumes the same features real edge devices produce: presence and posture from a pose model, sound events from an audio tagger, floor impact energy, and CO₂ or temperature. Real hardware connects through small feature adapters, and the health thresholds come from the 99.5th percentile of clean data, so recalibrating on a day of real data from the home is enough. Uncertainty also re-tunes itself online after each outage. The roadmap includes a pilot with an RTSP camera, a USB microphone, a geophone and an ESP32 ambient node.
 
 **Q: How much data did you train on? Any leakage?**
-140 training and validation episodes, about 23 hours at 2 Hz. The benchmark uses 112 separate episodes with seeds never used in training. τ and the uncertainty scales are chosen on validation only.
+140 training and validation episodes, about 23 hours at 2 Hz. The benchmark uses 112 separate episodes (98 with sensors failing, 14 all-healthy as a check) with seeds never used in training. τ and the uncertainty scales are chosen on validation only.
 
 **Q: Where is the ML, and where are the rules?**
 Learned from data:
@@ -107,12 +110,24 @@ Families see the **Family's phone** view: a status line ("Camera off · still mo
 **Q: Privacy? There's a camera in someone's home.**
 Only features leave the device: presence, position, posture and motion level, never video. The point of the project is that monitoring keeps working without the camera. It can be switched off in bathrooms, bedrooms or at night, and the microphone, floor and ambient sensors still catch falls (100% recall in the camera-offline scenarios).
 
+**Q: What happens after the alert? Does anyone actually get called?**
+The phone view shows the escalation ladder: for a fall seen on camera, the family is alerted at once, then a neighbour, then an ambulance (108) if nobody responds; for an estimated fall it first calls her to check. One tap on "I'm on it" stops the ladder. In the demo the timings are shortened and nothing is really sent; a product would use SMS or WhatsApp.
+
+**Q: What would it cost?**
+Roughly ₹6,000–9,000 of hobby-grade parts without a camera (a Raspberry Pi-class hub plus three small Wi-Fi sensor nodes), ₹8,000–11,500 with one; one-time, no subscription for the AI. The breakdown is on the How it works tab. These are rough retail estimates, not a quote.
+
 **Q: What if it misses a fall, or raises a false alarm?**
 Both are measured. Under faults, it detected all 94 real falls inside failure windows (exact 95% range 96.2–100%) with 0.37 false alarms per hour. Standard ML detected 54 of 94 with 8.6 false alarms per hour. Because inferred alerts ask for verification first, a false inferred alarm costs a check-in call, not an ambulance.
 
 ---
 
 ## Engineering and scale
+
+**Q: How would you know if the live demo breaks during judging?**
+The server logs one JSON line per session start, end, rejected message and error. `/api/metrics` reports uptime, active sessions, errors, tick time (median, 95th percentile, max) and anonymous counts (how many visitors opened the results, finished the story, ran Chaos). `/api/health` also says whether the result tables were made with the model that is loaded, so a stale table can't slip through.
+
+**Q: What stops one visitor from breaking it for everyone?**
+Every message is checked (only known commands, fault types and rooms are accepted; anything else is ignored and logged), each visitor can hold at most 4 tabs, messages are rate-limited, and the model runs off the server's event loop. A bad message used to end that visitor's session; now it is simply ignored.
 
 **Q: How fast is it, and how big?**
 - 0.61 ms per update on one CPU thread, about 770× real time, so one core can follow about 770 homes.
@@ -129,7 +144,7 @@ Yes. Sensors are configured in `config.py`: add a feature list, retrain, and the
 **Q: How do we know it's not hard-coded for the demo?**
 - Free mode lets you inject any fault at any time.
 - The guided story replays live, with nothing pre-recorded.
-- The benchmark runs 112 held-out episodes across 8 scenarios and 5 methods.
+- The benchmark runs 112 held-out episodes across 8 scenarios and 6 methods.
 - `pytest` covers fault detection, reconstruction, fall alerts and total sensor loss.
 - You can export the audit log for any run and check it.
 

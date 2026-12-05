@@ -7,6 +7,9 @@ Methods
                        missing sensors are zero-filled. The usual "train on full data" model.
   last_value_hold      same model, but a missing sensor's last packet is replayed (stale data
                        silently presented as current).
+  dropout_trained      early-fusion classifier trained with whole sensors randomly switched off and told
+                       which are missing (modality dropout) + HMM smoothing. The usual modern fix; it has
+                       no health monitor, so a frozen or noisy sensor still counts as present.
   camera_only          camera classifier + HMM; reports "unavailable" when the camera is down.
   anumaan_no_health    Anumaan fusion with availability-only weights (ablation: no health monitor).
   anumaan              full system.
@@ -23,7 +26,7 @@ import numpy as np
 
 from .config import IDX, MODALITIES, ROOM_H_M, ROOM_W_M, S
 from .engine import AnumaanEngine
-from .models import ARTIFACT_DIR, ModelBundle
+from .models import ARTIFACT_DIR, ModelBundle, model_sha
 from .sim import Episode, simulate_episode
 
 T_EP = 1000          # 500 s per episode
@@ -42,10 +45,11 @@ SCENARIOS = {
     "chaos": ("Cascading failures", [(150, 450, "camera", "offline"), (300, 650, "audio", "noisy"),
                                      (500, 850, "vibration", "frozen"), (600, 900, "camera", "dark")]),
 }
-METHODS = ["standard_zero_fill", "last_value_hold", "camera_only", "anumaan_no_health", "anumaan"]
+METHODS = ["standard_zero_fill", "last_value_hold", "dropout_trained", "camera_only", "anumaan_no_health", "anumaan"]
 METHOD_LABELS = {
     "standard_zero_fill": "Standard ML (zero-fill)",
     "last_value_hold": "Last-value hold",
+    "dropout_trained": "Trained with missing sensors",
     "camera_only": "Camera-only system",
     "anumaan_no_health": "Anumaan w/o health monitor",
     "anumaan": "Anumaan (full)",
@@ -87,12 +91,15 @@ def run_baselines(b: ModelBundle, ep: Episode) -> Dict[str, dict]:
         held[m] = h
     Xl = np.concatenate([held[m] for m in MODALITIES], axis=1)
     Pl = hmm(b.baseline(Xl), np.ones(T, bool), b.A, b.pi)
+    # trained with modality dropout, told which sensors are missing
+    from .train import dropout_features
+    Pd = hmm(b.baseline_dropout(dropout_features(ep.obs, ep.avail)), np.ones(T, bool), b.A, b.pi)
     # camera only
     cam_ok = ep.avail["camera"]
     Pc = hmm(b.clf["camera"](ep.obs["camera"]), cam_ok, b.A, b.pi)
 
     cam_pos = ep.obs["camera"][:, 1:3]
-    for name, P in (("standard_zero_fill", Pz), ("last_value_hold", Pl), ("camera_only", Pc)):
+    for name, P in (("standard_zero_fill", Pz), ("last_value_hold", Pl), ("dropout_trained", Pd), ("camera_only", Pc)):
         out = {"P": P, "valid": np.ones(T, bool), "pos": np.full((T, 2), np.nan), "sigma": None,
                "observed": {m: np.zeros(T, bool) for m in MODALITIES}}
         if name == "camera_only":
@@ -332,6 +339,7 @@ def main():
         hi = float(beta.ppf(0.975, d + 1, n - d)) if d < n else 1.0
         fall_counts[mth] = {"detected": d, "falls": n, "exact_ci95": [round(lo, 4), round(hi, 4)]}
     out = {
+        "model_sha": model_sha(),
         "generated": time.strftime("%Y-%m-%d %H:%M"),
         "config": {"episodes_per_scenario": N_EP, "episode_s": T_EP * 0.5, "fault_window_s": [W0 * 0.5, W1 * 0.5],
                    "falls_per_episode": 1, "seeds": "held-out (never used in training)"},

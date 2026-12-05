@@ -1,0 +1,158 @@
+{
+  "model_sha": "eb841fc91cfb",
+  "generated": "2026-12-05 02:28",
+  "method": "20 held-out episodes of 300 s, one fall each; the listed sensors are offline from 30 s on. Same episodes for every combination. A fall counts as caught if the fall alert fires within 10 s. Accuracy is over the outage period.",
+  "episodes": 20,
+  "combos": {
+    "none": {
+      "broken": [],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.943
+    },
+    "camera": {
+      "broken": [
+        "camera"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.889
+    },
+    "audio": {
+      "broken": [
+        "audio"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.943
+    },
+    "vibration": {
+      "broken": [
+        "vibration"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.942
+    },
+    "ambient": {
+      "broken": [
+        "ambient"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.943
+    },
+    "camera+audio": {
+      "broken": [
+        "camera",
+        "audio"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.865
+    },
+    "camera+vibration": {
+      "broken": [
+        "camera",
+        "vibration"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.72
+    },
+    "camera+ambient": {
+      "broken": [
+        "camera",
+        "ambient"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.825
+    },
+    "audio+vibration": {
+      "broken": [
+        "audio",
+        "vibration"
+      ],
+      "falls_caught": 16,
+      "falls": 20,
+      "accuracy": 0.938
+    },
+    "audio+ambient": {
+      "broken": [
+        "audio",
+        "ambient"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.943
+    },
+    "vibration+ambient": {
+      "broken": [
+        "vibration",
+        "ambient"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.942
+    },
+    "camera+audio+vibration": {
+      "broken": [
+        "camera",
+        "audio",
+        "vibration"
+      ],
+      "falls_caught": 1,
+      "falls": 20,
+      "accuracy": 0.556
+    },
+    "camera+audio+ambient": {
+      "broken": [
+        "camera",
+        "audio",
+        "ambient"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.812
+    },
+    "camera+vibration+ambient": {
+      "broken": [
+        "camera",
+        "vibration",
+        "ambient"
+      ],
+      "falls_caught": 20,
+      "falls": 20,
+      "accuracy": 0.824
+    },
+    "audio+vibration+ambient": {
+      "broken": [
+        "audio",
+        "vibration",
+        "ambient"
+      ],
+      "falls_caught": 16,
+      "falls": 20,
+      "accuracy": 0.935
+    },
+    "camera+audio+vibration+ambient": {
+      "broken": [
+        "camera",
+        "audio",
+        "vibration",
+        "ambient"
+      ],
+      "falls_caught": 0,
+      "falls": 20,
+      "accuracy": 0.485
+    }
+  },
+  "reasons": {
+    "camera": "It sees where she is and what she is doing.",
+    "audio": "It hears falls, voices and the TV.",
+    "vibration": "It feels footsteps and impacts, even in the dark.",
+    "ambient": "It notices movement and cooking from the air and temperature."
+  },
+  "runtime_s": 86.2
+}

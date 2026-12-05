@@ -22,8 +22,8 @@ MODALITIES = ["camera", "audio", "vibration", "ambient"]
 MODALITY_LABELS = {
     "camera": "Camera",
     "audio": "Microphone",
-    "vibration": "Floor vibration",
-    "ambient": "Ambient (CO2 / temp / PIR)",
+    "vibration": "Floor sensor (vibration)",
+    "ambient": "Motion & air sensor (PIR / CO2 / temp)",
 }
 FEATURES = {
     "camera": ["presence", "x", "y", "standing", "sitting", "lying", "motion"],

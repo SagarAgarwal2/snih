@@ -124,6 +124,9 @@ class SensorSuite:
         return np.clip(v, 0.0, 1.0)
 
 
+FAULT_MODES = ("ok", "offline", "frozen", "noisy", "drift", "dark")
+
+
 class FaultyChannel:
     """Wraps one modality's clean stream and applies an injected fault."""
 

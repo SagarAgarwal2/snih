@@ -1,3 +1,4 @@
 -r requirements.txt
-pytest
-httpx
+pytest==8.4.2
+httpx==0.28.1
+scipy==1.13.1   # benchmark confidence intervals only

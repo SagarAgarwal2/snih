@@ -5,11 +5,28 @@ from typing import List, Optional
 
 import numpy as np
 
-from .config import IDX, MODALITIES, ROOM_H_M, ROOM_W_M, S, STATE_LABELS, STATES
+from .config import IDX, MODALITIES, ROOM_H_M, ROOM_W_M, S, STATE_LABELS, STATES, ZONES
 from .engine import AnumaanEngine
 from .models import ModelBundle
-from .sensors import SensorNetwork
+from .sensors import FAULT_MODES, SensorNetwork
+from .sensor_value import fix_first, load_table
 from .world import World
+
+# Status values that mean "this sensor needs attention" for the fix-first advice.
+NEEDS_REPAIR = ("OFFLINE", "STUCK", "DEGRADED", "INCONSISTENT")
+
+# Chaos button: the camera (the sensor a typical system depends on) always breaks, plus 1-2 random others.
+# Faults are ones that show within seconds; slow drift would not surface before the fall.
+CHAOS_FAULTS = {
+    "camera": ["offline", "dark", "frozen"],
+    "audio": ["offline", "noisy", "frozen"],
+    "vibration": ["offline", "noisy", "frozen"],
+    "ambient": ["offline", "noisy", "frozen"],
+}
+CHAOS_FALL_S = 8.0        # she falls this long after the click
+CHAOS_WINDOW_S = 10.0     # an alert within this long after the fall counts as caught
+CHAOS_RESTORE_S = 45.0    # every sensor comes back (and the self-check runs)
+CHAOS_GET_UP_S = 51.0     # she gets up; chaos is over
 
 # (time_s, actions, caption). Actions:
 #   ("cmd", name, kwargs) | ("fault", modality, mode) | ("end",)
@@ -19,7 +36,7 @@ from .world import World
 # Panel keys match data-spot attributes in the dashboard.
 GUIDED_SCRIPT = [
     (0, [("chapter", 1, "A normal morning"), ("cmd", "go_to", {"zone": "kitchen"}), ("focus", ["sensors"])],
-     "Mum is at home. All four sensors are working: camera, microphone, floor sensor and air sensor."),
+     "Maa is at home. All four sensors are working: camera, microphone, floor sensor and motion & air sensor."),
     (12, [("focus", ["situation", "compare"])],
      "She's cooking. Everything is marked SEEN, because the camera confirms what the other sensors suggest."),
     (20, [("chapter", 2, "The camera goes dark"), ("fault", "camera", "dark"), ("focus", ["sensors"])],
@@ -45,7 +62,7 @@ GUIDED_SCRIPT = [
                    "That result tunes how confident it should be next time.", ["recal", "phone"])], None),
     (82, [("chapter", 5, "Broken, but still sending"), ("cmd", "get_up", {}), ("fault", "audio", "noisy"),
           ("focus", ["sensors"])],
-     "Mum gets up. Now the microphone starts crackling with interference. Anumaan notices and gives it less say."),
+     "Maa gets up. Now the microphone starts crackling with interference. Anumaan notices and gives it less say."),
     (96, [("fault", "vibration", "frozen"), ("focus", ["sensors"])],
      "The floor sensor freezes and repeats the same reading. Real sensors never do that, so Anumaan ignores it instead of showing it as live."),
     (101, [("hold", "Broken sensors that keep sending data are the dangerous ones. "
@@ -81,14 +98,20 @@ class Session:
         self.story_end = False
         self.hold = None          # {"text", "spot"} while the guided story waits for the presenter
         self.baseline = CameraOnlyMonitor(self.bundle)
+        self.chaos: Optional[dict] = None
+        self.value_table = load_table()
 
     # ---------------------------------------------------------------- commands
-    def command(self, msg: dict):
+    def command(self, msg: dict) -> bool:
+        """Apply one control message from the browser. Anything unknown is ignored; returns whether it was used."""
+        if not isinstance(msg, dict):
+            return False
         kind = msg.get("type")
         if kind == "fault":
             m, mode = msg.get("modality"), msg.get("mode", "ok")
-            if m in MODALITIES:
-                self.net.set_fault(m, mode)
+            if m not in MODALITIES or mode not in FAULT_MODES:
+                return False
+            self.net.set_fault(m, mode)
         elif kind == "event":
             name = msg.get("name")
             if name == "tv_on":
@@ -96,15 +119,110 @@ class Session:
             elif name == "tv_off":
                 self.world.command("tv", on=False)
             elif name == "go_to":
+                if msg.get("zone") not in ZONES:
+                    return False
                 self.world.command("go_to", zone=msg.get("zone"))
             elif name in ("fall", "get_up", "drop", "leave", "enter"):
                 self.world.command(name)
+            else:
+                return False
         elif kind == "continue":
             self.hold = None
+        elif kind == "chaos":
+            self.start_chaos()
         elif kind == "guided":
             self.start("guided")
         elif kind in ("free", "reset"):
             self.start("free")
+        else:
+            return False
+        return True
+
+    # ------------------------------------------------------------------- chaos
+    def start_chaos(self):
+        """Break the camera and 1-2 random other sensors with random faults; she falls a few seconds later."""
+        if self.mode == "guided":
+            self.start("free")
+        k = int(self.rng.choice([2, 3]))
+        others = [m for m in MODALITIES if m != "camera"]
+        picked = ["camera"] + [str(m) for m in self.rng.choice(others, size=k - 1, replace=False)]
+        picked.sort(key=MODALITIES.index)
+        broken = {m: str(self.rng.choice(CHAOS_FAULTS[m])) for m in picked}
+        for m in MODALITIES:
+            self.net.set_fault(m, broken.get(m, "ok"))
+        w = self.world
+        w.autonomous = False                 # keep her in the room until the fall
+        if w.activity == "fallen":
+            w.command("get_up")
+        elif w.activity == "empty":
+            w.command("enter")
+        else:
+            w.command("go_to", zone="point")
+        t0 = w.t
+        self.chaos = {"t0": t0, "broken": broken, "phase": "broken", "fall_t": t0 + CHAOS_FALL_S,
+                      "result": None, "baseline_hit": None}
+        self.caption = (f"Chaos: the camera and {k - 1} other sensor{'s' if k > 2 else ''} broken at random. In {CHAOS_FALL_S:.0f} seconds she falls. "
+                        "Watch whether Anumaan still catches it.")
+
+    def _chaos_before_step(self):
+        c = self.chaos
+        if c is None:
+            return
+        t = self.world.t - c["t0"]
+        if c["phase"] == "broken" and t >= CHAOS_FALL_S - 1e-9:
+            if self.world.activity in ("empty", "fallen"):
+                self.world.command("enter")      # never happens in practice; keep her present
+            self.world.command("fall")
+            c["phase"] = "fallen"
+            c["fall_t"] = self.world.t
+        elif c["phase"] in ("fallen", "result") and t >= CHAOS_RESTORE_S - 1e-9:
+            for m in MODALITIES:
+                self.net.set_fault(m, "ok")
+            c["phase"] = "restored"
+            self.caption = "Chaos over: every sensor is back. Anumaan now checks what it guessed while they were broken."
+        elif c["phase"] == "restored" and t >= CHAOS_GET_UP_S - 1e-9:
+            self.world.command("get_up")
+            self.world.autonomous = True
+            self.chaos = None
+            self.caption = "Free mode: the resident lives their day. Break sensors, trigger events, or press Chaos again."
+
+    def _chaos_after_step(self, frame: dict):
+        c = self.chaos
+        if c is None:
+            return
+        if c["phase"] in ("fallen", "result") and c["result"] is None:
+            since = self.world.t - c["fall_t"]
+            if c["baseline_hit"] is None and frame["baseline"]["fall_alert"]:
+                c["baseline_hit"] = round(since, 1)
+            if frame["fall_alert"]["active"] or since >= CHAOS_WINDOW_S - 1e-9:
+                caught = bool(frame["fall_alert"]["active"])
+                c["result"] = {
+                    "caught": caught,
+                    "latency_s": round(max(since, 0.0), 1) if caught else None,
+                    "basis": frame["fall_alert"]["basis"] if caught else None,
+                    "n_broken": len(c["broken"]),
+                    "camera_broken": "camera" in c["broken"],
+                }
+                c["phase"] = "result"
+        if c["phase"] == "result" and c["result"] is not None:
+            # the camera-only system gets the same window to raise its alarm
+            since = self.world.t - c["fall_t"]
+            if c["baseline_hit"] is None and frame["baseline"]["fall_alert"] and since < CHAOS_WINDOW_S:
+                c["baseline_hit"] = round(since, 1)
+            c["result"]["baseline_caught"] = c["baseline_hit"] is not None
+            c["result"]["baseline_available"] = bool(frame["baseline"]["available"])
+        frame["chaos"] = {
+            "phase": c["phase"],
+            "broken": c["broken"],
+            "t": round(self.world.t - c["t0"], 1),
+            "fall_in_s": round(max(c["t0"] + CHAOS_FALL_S - self.world.t, 0.0), 1),
+            "restore_in_s": round(max(c["t0"] + CHAOS_RESTORE_S - self.world.t, 0.0), 1),
+            "result": c["result"],
+        }
+
+    def _fix_first(self, frame: dict) -> Optional[dict]:
+        broken = [m for m in MODALITIES if frame["sensors"][m]["status"] in NEEDS_REPAIR]
+        return fix_first(self.value_table, broken)
 
     def _run_script(self):
         t = self.world.t
@@ -134,15 +252,21 @@ class Session:
     def step(self) -> dict:
         if not self.done_script:
             self._run_script()
+        self._chaos_before_step()
         w = self.world.step()
         _, packets = self.net.read(w)
         frame = self.engine.step(packets)
         frame["baseline"] = self.baseline.step(packets["camera"])
+        self._chaos_after_step(frame)
+        frame["fix_first"] = self._fix_first(frame)
         self.frames += 1
         frame["truth"] = {"state": w.activity, "label": STATE_LABELS[w.activity],
                           "x_m": round(w.x * ROOM_W_M, 2), "y_m": round(w.y * ROOM_H_M, 2),
                           "tv": w.tv, "impact": w.impact}
         frame["faults"] = self.net.faults()
+        # "truth" and "faults" come from the simulator and exist only for the side-by-side comparison and the
+        # scorecard. The engine above never receives them: it only ever sees `packets`.
+        frame["simulator_only"] = ["truth", "faults"]
         frame["mode"] = self.mode
         frame["caption"] = self.caption
         if self.mode == "guided" and not self.done_script:

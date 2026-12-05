@@ -129,6 +129,7 @@ def test_server_api_and_websocket():
     cfg = c.get("/api/config").json()
     assert cfg["modalities"] == MODALITIES
     assert c.get("/").status_code == 200
+    assert len(c.get("/api/sensor_value").json()["combos"]) == 16
     with c.websocket_connect("/ws?mode=free") as ws:
         f = ws.receive_json()
         assert "situation" in f and "sensors" in f and "truth" in f
@@ -174,3 +175,45 @@ def test_guided_holds_and_camera_only_comparison(bundle):
     assert at_fall["fall_alert"]["active"] and at_fall["fall_alert"]["basis"] == "inferred"
     assert at_fall["baseline"]["available"] is False and at_fall["baseline"]["fall_alert"] is False
     assert at_fall["chapter"]["n"] == 3
+
+
+def test_fix_first_ranks_by_falls_then_accuracy():
+    from anumaan.sensor_value import fix_first, load_table
+    table = {"reasons": {m: m for m in MODALITIES}, "combos": {
+        "audio+vibration": {"falls_caught": 16, "falls": 20, "accuracy": 0.93},
+        "audio": {"falls_caught": 20, "falls": 20, "accuracy": 0.94},
+        "vibration": {"falls_caught": 20, "falls": 20, "accuracy": 0.95},
+    }}
+    ff = fix_first(table, ["audio", "vibration"])
+    assert ff["falls_now"] == 16
+    # both repairs restore 20/20; fixing the microphone leaves only the floor sensor broken (better accuracy)
+    assert [r["modality"] for r in ff["ranked"]] == ["audio", "vibration"]
+    assert ff["ranked"][0]["gain"] == 4
+    assert fix_first(table, []) is None and fix_first(None, ["audio"]) is None
+    # the shipped table covers every combination of broken sensors
+    real = load_table()
+    assert real is not None and len(real["combos"]) == 2 ** len(MODALITIES)
+    worst = fix_first(real, ["camera", "audio", "vibration"])
+    assert worst["ranked"][0]["falls_after"] > worst["falls_now"]
+
+
+def test_chaos_breaks_sensors_then_reports_the_fall(bundle):
+    s = Session(bundle, seed=3, mode="guided")
+    for _ in range(10):
+        s.step()
+    s.command({"type": "chaos"})
+    assert s.mode == "free"
+    frames = [s.step() for _ in range(110)]
+    first = frames[0]["chaos"]
+    assert 2 <= len(first["broken"]) <= 3 and first["phase"] == "broken"
+    assert all(first["broken"][m] != "ok" for m in first["broken"])
+    results = [f["chaos"]["result"] for f in frames if f.get("chaos") and f["chaos"]["result"]]
+    assert results, "chaos must report whether the fall was caught"
+    r = results[-1]
+    assert set(r) >= {"caught", "latency_s", "baseline_caught", "n_broken"}
+    assert any(f["truth"]["state"] == "fallen" for f in frames)
+    # sensors are restored and chaos ends on its own
+    assert all(v == "ok" for v in frames[-1]["faults"].values())
+    assert "chaos" not in frames[-1] and s.chaos is None
+    # the fix-first advice appears while sensors are broken
+    assert any(f["fix_first"] for f in frames if f.get("chaos") and f["chaos"]["phase"] == "result")

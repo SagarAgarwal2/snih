@@ -4,7 +4,8 @@
 
 Pipeline
   1. simulate labelled episodes (train / validation splits use disjoint seeds)
-  2. per-modality situation classifiers (+ an early-fusion baseline for the benchmark)
+  2. per-modality situation classifiers (+ two early-fusion baselines for the benchmark:
+     one trained on complete data, one trained with whole sensors randomly switched off)
   3. temporal dynamics (transition matrix) and class priors
   4. fusion temperature tau (min validation NLL under random sensor dropout)
   5. cross-modal reconstruction ensembles, trained with modality dropout and memory lags
@@ -138,9 +139,8 @@ def recon_dataset(target: str, eps: List[Episode], P_eps: List[Dict[str, np.ndar
     return np.concatenate(Xs), np.concatenate(Ys), np.concatenate(bins), np.concatenate(navail)
 
 
-def main():
-    t0 = time.time()
-    log(f"simulating {N_TRAIN} train + {N_VAL} validation episodes ({EP_TICKS * DT / 60:.0f} min each)")
+def make_splits():
+    """The labelled train / validation episodes (deterministic: same seeds every run)."""
     r0 = np.random.default_rng(0)
 
     def episode(seed: int) -> Episode:
@@ -149,6 +149,41 @@ def main():
 
     train = [episode(SEED_TRAIN + i) for i in range(N_TRAIN)]
     val = [episode(SEED_VAL + i) for i in range(N_VAL)]
+    return train, val
+
+
+def dropout_features(feats: Dict[str, np.ndarray], masks: Dict[str, np.ndarray]) -> np.ndarray:
+    """Early-fusion input for the dropout baseline: zero-filled features plus one 'is present' flag per sensor."""
+    return np.concatenate([np.concatenate([feats[m] * masks[m][:, None], masks[m][:, None].astype(float)], axis=1)
+                           for m in MODALITIES], axis=1)
+
+
+def fit_dropout_baseline(train: List[Episode], val: List[Episode], seed: int = 13):
+    """The usual fix for missing sensors: train the fused model with whole sensors randomly switched off
+    (modality dropout), and tell it which ones are missing. It has no health monitor, so a frozen or noisy
+    sensor still counts as present."""
+    rng = np.random.default_rng(seed)
+    feats = {m: np.concatenate([e.clean[m] for e in train]) for m in MODALITIES}
+    y = np.concatenate([e.y for e in train])
+    Xs, ys = [], []
+    for rep in range(3):                                  # three different random masks per sample
+        p = 0.0 if rep == 0 else 0.4
+        masks = {m: rng.random(len(y)) >= p for m in MODALITIES}
+        Xs.append(dropout_features(feats, masks)); ys.append(y)
+    net = fit_classifier(np.concatenate(Xs), np.concatenate(ys), (64, 64), seed=seed)
+    fv = {m: np.concatenate([e.clean[m] for e in val]) for m in MODALITIES}
+    yv = np.concatenate([e.y for e in val])
+    full = {m: np.ones(len(yv), bool) for m in MODALITIES}
+    drop = {m: rng.random(len(yv)) >= 0.4 for m in MODALITIES}
+    acc_full = float((net(dropout_features(fv, full)).argmax(1) == yv).mean())
+    acc_drop = float((net(dropout_features(fv, drop)).argmax(1) == yv).mean())
+    return net, round(acc_full, 4), round(acc_drop, 4)
+
+
+def main():
+    t0 = time.time()
+    log(f"simulating {N_TRAIN} train + {N_VAL} validation episodes ({EP_TICKS * DT / 60:.0f} min each)")
+    train, val = make_splits()
     y_tr = np.concatenate([e.y for e in train])
     y_va = np.concatenate([e.y for e in val])
     counts = np.bincount(y_tr, minlength=S)
@@ -175,6 +210,9 @@ def main():
     Xbv = np.concatenate([np.concatenate([e.clean[m] for m in MODALITIES], axis=1) for e in val])
     metrics["baseline_early_fusion_acc"] = round(float((b.baseline(Xbv).argmax(1) == y_va).mean()), 4)
     log(f"early-fusion baseline validation accuracy = {metrics['baseline_early_fusion_acc']:.3f}")
+    b.baseline_dropout, metrics["baseline_dropout_acc"], metrics["baseline_dropout_acc_random_dropout"] = \
+        fit_dropout_baseline(train, val)
+    log(f"dropout-trained baseline validation accuracy = {metrics['baseline_dropout_acc']:.3f}")
 
     # 3. dynamics ----------------------------------------------------------
     C = np.full((S, S), 0.5)
@@ -294,5 +332,19 @@ def main():
     print(json.dumps(metrics, indent=2))
 
 
+def baseline_only():
+    """Add the dropout-trained baseline to existing artifacts without retraining (or changing) anything else."""
+    t0 = time.time()
+    b = ModelBundle.load()
+    log("simulating the same train / validation episodes")
+    train, val = make_splits()
+    b.baseline_dropout, acc_full, acc_drop = fit_dropout_baseline(train, val)
+    b.meta.setdefault("metrics", {}).update({"baseline_dropout_acc": acc_full,
+                                              "baseline_dropout_acc_random_dropout": acc_drop})
+    b.save()
+    log(f"dropout baseline: accuracy all sensors={acc_full:.3f}, random dropout={acc_drop:.3f} ({time.time() - t0:.0f}s)")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    baseline_only() if "--baseline-only" in sys.argv else main()

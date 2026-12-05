@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b1020' stroke='%2334d399' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23fbbf24' stroke-width='3' stroke-dasharray='3 3'/%3E%3C/svg%3E">
 </head>
-<body>
+<body class="view-simple">
 <header class="topbar">
   <div class="brand">
     <div class="logo" aria-hidden="true"><span class="ring obs"></span><span class="ring inf"></span></div>
@@ -31,11 +31,11 @@
   <div class="controls">
     <button id="btn-guided" class="btn primary" title="Play the 2-minute scripted story">▶ Guided demo</button>
     <button id="btn-free" class="btn" title="Resident lives freely; you break sensors">Free mode</button>
-    <div class="seg" id="speed" role="group" aria-label="Speed">
-      <button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="4">4×</button>
+    <button id="btn-chaos" class="btn chaos" title="Break the camera and 1-2 other random sensors, then she falls 8 seconds later. Watch whether Anumaan still catches it.">⚡ Chaos</button>
+    <div class="seg" id="view" role="group" aria-label="View" title="Simple: the essentials. Expert: every probability, trust score and log.">
+      <button data-v="simple" class="on">Simple</button><button data-v="expert">Expert</button>
     </div>
-    <button id="btn-pause" class="btn icon" title="Pause / resume" aria-label="Pause">❚❚</button>
-    <label class="toggle" title="Show the hidden ground truth (never visible to the AI)">
+    <label class="toggle expert-only" title="Show the hidden ground truth (never visible to the AI)">
       <input type="checkbox" id="truth-toggle"><span>Ground truth</span>
     </label>
     <button id="btn-theme" class="btn icon theme-toggle" title="Toggle night mode" aria-label="Toggle night mode">
@@ -45,7 +45,8 @@
   </div>
 </header>
 
-<div id="conn" class="conn hidden">Disconnected from the engine. <button class="btn small" id="btn-reconnect">Reconnect</button></div>
+<div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<div id="conn" class="conn hidden" role="status"><span id="conn-text">Lost the connection to the engine.</span> <button class="btn small" id="btn-reconnect">Reconnect now</button></div>
 
 <!-- ============================== LIVE ============================== -->
 <main id="tab-live" class="tabpane active">
@@ -63,19 +64,31 @@
     </div>
   </section>
 
-  <!-- Side-by-side: what Anumaan says vs. what a typical camera monitor says at the same moment -->
-  <section class="compare" id="compare" data-spot="compare" aria-label="Anumaan compared with a typical camera monitor">
-    <div class="cmp-side cmp-us">
-      <div class="cmp-head"><b>Anumaan</b><span>uses all 4 sensors</span></div>
-      <div class="cmp-state" id="cmp-us-state">—</div>
-      <div class="cmp-alert" id="cmp-us-alert">No alerts</div>
+  <!-- The one-line answer: is she OK, and is that seen or estimated? Next to it, what a typical camera monitor says. -->
+  <section class="hero tone-wait" id="compare" data-spot="compare" aria-label="Is she OK? Anumaan compared with a typical camera monitor">
+    <div class="hero-main">
+      <div class="hero-icon" id="hero-icon" aria-hidden="true">…</div>
+      <div class="hero-text">
+        <div class="hero-who"><b>Anumaan</b><span id="hero-using">uses all 4 sensors</span></div>
+        <div class="hero-title"><span id="hero-title">Connecting…</span><span class="badge na" id="hero-badge"></span></div>
+        <div class="hero-sub" id="hero-sub"></div>
+      </div>
     </div>
-    <div class="cmp-vs">vs</div>
-    <div class="cmp-side cmp-them">
-      <div class="cmp-head"><b>Typical camera monitor</b><span>the camera-only system from our benchmark, running live</span></div>
+    <div class="hero-them">
+      <div class="cmp-head"><b>Typical camera monitor</b><span>camera-only system, running live</span></div>
       <div class="cmp-state" id="cmp-them-state">—</div>
       <div class="cmp-alert" id="cmp-them-alert">No alerts</div>
     </div>
+  </section>
+
+  <!-- Chaos button: which sensors were broken at random, the countdown to the fall, then the result -->
+  <section class="chaos-bar hidden" id="chaos-bar">
+    <div class="chaos-tag" id="chaos-tag">⚡ CHAOS</div>
+    <div class="chaos-body">
+      <div class="chaos-main" id="chaos-main"></div>
+      <div class="chaos-sub" id="chaos-sub"></div>
+    </div>
+    <button class="btn small" id="btn-chaos-again" title="New random combination">⚡ Again</button>
   </section>
   </div>
 
@@ -88,7 +101,10 @@
   <div class="grid">
     <!-- Sensors -->
     <section data-spot="sensors" class="panel sensors" aria-label="Sensors">
-      <div class="panel-head"><h2>Sensors</h2><span class="hint">break them ↓</span></div>
+      <div class="panel-head"><h2>Sensors</h2>
+        <details class="bmenu free-only" id="break-menu"><summary class="btn small">Break a sensor ▾</summary><div class="bmenu-body" id="break-menu-body"></div></details>
+      </div>
+      <div id="fix-first" class="fix-first hidden"></div>
       <div id="sensor-cards"></div>
     </section>
 
@@ -97,13 +113,23 @@
       <div class="panel-head">
         <h2>Room · 6 m × 5 m</h2>
         <div class="legend">
-          <span><i class="dot obs"></i>Observed</span>
-          <span><i class="dot inf"></i>Inferred ±90%</span>
+          <span><i class="dot obs"></i>Seen on camera</span>
+          <span><i class="dot inf"></i>Estimated (90% range)</span>
           <span class="truth-only"><i class="dot truth"></i>Ground truth</span>
         </div>
       </div>
-      <div class="canvas-wrap"><canvas id="room" width="900" height="750" aria-label="Top-down room map"></canvas></div>
-      <div class="events">
+      <div class="canvas-wrap"><canvas id="room" width="900" height="750" role="img" aria-label="Top-down room map" aria-describedby="room-desc"></canvas></div>
+      <p id="room-desc" class="sr-only">Connecting…</p>
+      <div class="playbar" role="group" aria-label="Playback">
+        <button class="btn pb-play" id="pb-play" title="Pause or play the simulation (P)" aria-label="Pause"><span class="pb-ico">❚❚</span><span class="pb-lbl">Pause</span></button>
+        <button class="btn primary pb-continue hidden" id="pb-continue" title="Continue the story (Space)">Continue ▶</button>
+        <div class="seg pb-speed" role="group" aria-label="Speed">
+          <button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="4">4×</button>
+        </div>
+        <span class="pb-time" id="pb-time">t = 0.0 s</span>
+        <button class="btn small free-only" id="btn-summary" title="What happened in this session so far">Summary</button>
+      </div>
+      <div class="events free-only">
         <span class="events-label">Resident</span>
         <button class="btn small" data-ev="fall">⚠ Fall</button>
         <button class="btn small" data-ev="get_up">Get up</button>
@@ -120,7 +146,7 @@
 
     <!-- Situation -->
     <section data-spot="situation" class="panel situation">
-      <div class="panel-head"><h2>Situation</h2><span class="badge" id="sit-basis">—</span></div>
+      <div class="panel-head"><h2><span class="expert-only">Situation</span><span class="simple-only">Why Anumaan thinks so</span></h2><span class="badge" id="sit-basis">—</span></div>
       <div class="sit-main">
         <div class="sit-label" id="sit-label">—</div>
         <div class="sit-conf"><span id="sit-conf">—</span><small>confidence</small></div>
@@ -133,7 +159,7 @@
         <span id="uncert-val">—</span>
       </div>
       <p class="explain" id="explain">—</p>
-      <h3>Evidence</h3>
+      <h3 class="expert-only">Evidence</h3>
       <div id="evidence" class="evidence"></div>
     </section>
 
@@ -152,10 +178,11 @@
       <div class="phone">
         <div class="phone-notch"></div>
         <div class="ph-app">
-          <div class="ph-app-name"><i class="ph-logo"></i>Anumaan · Mum's home</div>
+          <div class="ph-app-name"><i class="ph-logo"></i>Anumaan · Maa's home</div>
           <span class="ph-mon ok" id="ph-mon">All 4 sensors working</span>
         </div>
         <div class="ph-now" id="ph-now">Connecting…</div>
+        <div class="ph-esc hidden" id="ph-esc" aria-label="Who gets called, and when"></div>
         <ul class="ph-list" id="ph-list"></ul>
       </div>
     </section>
@@ -177,6 +204,7 @@
         <div><b id="sc-state">—</b><span>state correct</span></div>
         <div><b id="sc-pos">—</b><span>mean position error</span></div>
       </div>
+      <div class="health-log" id="health-log" aria-label="Sensor health this session"></div>
       <ul id="recal-list" class="recal-list"><li class="empty">When a failed sensor comes back, Anumaan grades the guesses it made while the sensor was gone, then re-tunes its uncertainty.</li></ul>
     </section>
   </div>
@@ -184,6 +212,47 @@
 
 <!-- ============================== EVALUATION ============================== -->
 <main id="tab-eval" class="tabpane">
+  <!-- Simple view: the results in plain words, for judges -->
+  <div class="simple-only eval-simple">
+    <section class="hero-eval">
+      <h1>Does it still work when sensors fail?</h1>
+      <p id="res-intro">We broke sensors on purpose in test runs it had never seen, with a real fall during every failure. Every system below uses the same building blocks; the only difference is how it copes with broken sensors.</p>
+    </section>
+    <div class="res-cards" id="res-cards"></div>
+    <section class="panel res-block">
+      <div class="panel-head"><h2>Cheap to run</h2><span class="hint">measured on a laptop, one CPU core</span></div>
+      <div class="res-tiles" id="res-cheap"></div>
+    </section>
+    <section class="panel res-block hidden" id="res-sensors-panel">
+      <div class="panel-head"><h2>Which sensor matters most?</h2><span class="hint" id="res-sensors-hint"></span></div>
+      <div class="res-sensor-grid" id="res-sensors"></div>
+      <div class="res-danger" id="res-danger"></div>
+      <div class="res-privacy"><b>Privacy:</b> many families don't want a camera at home. The camera is optional: with it removed, Anumaan still
+        catches every fall in testing. When a camera is used, only a few numbers leave it (is someone there, where, standing or lying),
+        never video, and everything runs on a small hub in the home with no cloud AI.</div>
+    </section>
+    <section class="panel res-block gap-panel">
+      <div class="panel-head"><h2>What this doesn't prove yet</h2><span class="hint">and what we'd do next</span></div>
+      <div class="gap-grid">
+        <div><b>Simulated homes, not real ones.</b> The room, the sensors and the failures all come from our simulator, and the test runs are
+          new ones it never trained on, but still from the same simulator. Real homes will be messier.
+          <i>Next:</i> test on a public fall-detection dataset recorded with real people and sensors, then a small pilot in a few homes.</div>
+        <div><b>One person, one room.</b> Visitors, pets, two people living together and several rooms are not modelled yet, and they are
+          the hardest part of real monitoring. <i>Next:</i> per-room engines and a "someone else is here" state.</div>
+        <div><b>Hardware not built.</b> The sensors are simulated with realistic noise and failures. <i>Next:</i> the parts list under
+          <i>How it works</i> is cheap and off the shelf; wiring one room is a weekend job.</div>
+        <div><b>Small test, honest ranges.</b> 94 falls is enough to say "at least 96% caught" with 95% confidence, not "100%".
+          False alarms were counted over about 14 hours of simulated time.</div>
+      </div>
+    </section>
+    <div class="res-more">
+      <button class="btn" id="btn-eval-expert">See every number and method →</button>
+      <span class="hint">95% ranges, all 7 failure types, calibration, position error and how each system works</span>
+    </div>
+  </div>
+
+  <!-- Expert view: every metric, range and table -->
+  <div class="expert-only">
   <section class="hero-eval">
     <h1>Does inference beat “sensor unavailable”?</h1>
     <p>Benchmark on <b>held-out</b> episodes the models never saw. Each scenario injects a sensor failure for 5 minutes and forces a real fall inside the failure window. Same trained components for every method; only the handling of missing, degraded and frozen sensors differs.</p>
@@ -195,11 +264,31 @@
     <div id="perf" class="perf-grid"></div>
     <p class="perf-note" id="perf-note"></p>
   </section>
+  <section class="panel hidden" id="sv-panel">
+    <div class="panel-head"><h2>Which sensors matter most?</h2><span class="hint" id="sv-hint"></span></div>
+    <p class="sv-note" id="sv-note"></p>
+    <div class="etable-wrap"><table class="etable sv-table" id="sv-table"></table></div>
+  </section>
   <div id="eval-tables"></div>
+  <section class="panel res-block gap-panel">
+      <div class="panel-head"><h2>What this doesn't prove yet</h2><span class="hint">and what we'd do next</span></div>
+      <div class="gap-grid">
+        <div><b>Simulated homes, not real ones.</b> The room, the sensors and the failures all come from our simulator, and the test runs are
+          new ones it never trained on, but still from the same simulator. Real homes will be messier.
+          <i>Next:</i> test on a public fall-detection dataset recorded with real people and sensors, then a small pilot in a few homes.</div>
+        <div><b>One person, one room.</b> Visitors, pets, two people living together and several rooms are not modelled yet, and they are
+          the hardest part of real monitoring. <i>Next:</i> per-room engines and a "someone else is here" state.</div>
+        <div><b>Hardware not built.</b> The sensors are simulated with realistic noise and failures. <i>Next:</i> the parts list under
+          <i>How it works</i> is cheap and off the shelf; wiring one room is a weekend job.</div>
+        <div><b>Small test, honest ranges.</b> 94 falls is enough to say "at least 96% caught" with 95% confidence, not "100%".
+          False alarms were counted over about 14 hours of simulated time.</div>
+      </div>
+    </section>
   <section class="panel">
     <div class="panel-head"><h2>Methods compared</h2></div>
     <div id="method-notes" class="method-notes"></div>
   </section>
+  </div>
 </main>
 
 <!-- ============================== HOW IT WORKS ============================== -->
@@ -222,7 +311,7 @@
       <g class="f-sensor"><rect x="14" y="70" width="160" height="44" rx="10"/><text x="34" y="98">📷  Camera</text></g>
       <g class="f-sensor"><rect x="14" y="126" width="160" height="44" rx="10"/><text x="34" y="154">🎤  Microphone</text></g>
       <g class="f-sensor"><rect x="14" y="182" width="160" height="44" rx="10"/><text x="34" y="210">〰️  Floor sensor</text></g>
-      <g class="f-sensor"><rect x="14" y="238" width="160" height="44" rx="10"/><text x="34" y="266">🌡️  Air sensor</text></g>
+      <g class="f-sensor"><rect x="14" y="238" width="160" height="44" rx="10"/><text x="30" y="266">🌡️ Motion &amp; air</text></g>
       <text class="f-cap" x="94" y="56" text-anchor="middle">4 SENSORS</text>
       <path class="f-link" d="M174 92 C 200 92, 200 176, 222 176" marker-end="url(#ah)"/>
       <path class="f-link" d="M174 148 C 196 148, 200 176, 222 176"/>
@@ -318,6 +407,20 @@
       <tr><td><span class="badge inf">INFERRED</span></td><td>Estimated from the other sensors, with an error margin</td><td>Sensor off, frozen or untrusted</td></tr>
       <tr><td><span class="badge na">UNAVAILABLE</span></td><td>Nothing reliable to show</td><td>No basis for an estimate</td></tr>
     </table>
+    <p class="cost-note">In Simple view the same labels read <b>MEASURED</b> (or <b>SEEN</b> on camera), <b>UNRELIABLE</b>, <b>ESTIMATED</b> and <b>NO DATA</b>.</p>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>What one home would need</h2><span class="hint">rough Indian retail prices for hobby-grade parts; a product would differ</span></div>
+    <table class="contract cost">
+      <tr><th>Part</th><th>What it does</th><th>Approx. cost</th></tr>
+      <tr><td>Home hub (Raspberry Pi-class mini computer)</td><td>Runs Anumaan. Under 1 ms per update, so one hub is plenty; no cloud AI</td><td>₹4,000–5,500</td></tr>
+      <tr><td>Microphone node (small Wi-Fi board + mic)</td><td>Sends sound features (footsteps, impact, speech), never recordings</td><td>₹600–900</td></tr>
+      <tr><td>Floor sensor node (Wi-Fi board + vibration pad)</td><td>Feels footsteps and impacts through the floor</td><td>₹600–1,000</td></tr>
+      <tr><td>Motion &amp; air node (motion, CO₂, temperature)</td><td>Notices movement and a room in use</td><td>₹800–1,500</td></tr>
+      <tr><td>Camera <i>(optional)</i></td><td>Sees position and posture; only numbers leave it, never video</td><td>₹1,500–2,500</td></tr>
+      <tr class="total"><td>Total</td><td>Without camera / with camera</td><td>about ₹6,000–9,000 / ₹8,000–11,500</td></tr>
+    </table>
+    <p class="cost-note">One-time cost, no subscription needed for the AI. Phone alerts (SMS or WhatsApp) would add a small running cost.</p>
   </section>
 </main>
 
@@ -337,6 +440,19 @@
       <button class="btn" id="se-eval">See all the numbers</button>
       <button class="btn" id="se-replay">Replay</button>
       <button class="btn" id="se-close">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="sum-modal" class="story-end hidden" role="dialog" aria-modal="true" aria-labelledby="sum-title">
+  <div class="se-card">
+    <div class="se-kicker">This session so far</div>
+    <h2 id="sum-title">What you just saw</h2>
+    <div class="se-grid" id="sum-grid"></div>
+    <p class="sum-note" id="sum-note"></p>
+    <div class="se-actions">
+      <button class="btn primary" id="sum-chaos">⚡ Try Chaos</button>
+      <button class="btn" id="sum-close">Close</button>
     </div>
   </div>
 </div>

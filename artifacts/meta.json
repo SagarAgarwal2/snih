@@ -735,7 +735,9 @@
         "coverage90": 0.9,
         "scale": 1.105
       }
-    }
+    },
+    "baseline_dropout_acc": 0.991,
+    "baseline_dropout_acc_random_dropout": 0.923
   },
   "training": {
     "train_episodes": 120,

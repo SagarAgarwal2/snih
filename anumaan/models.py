@@ -63,6 +63,7 @@ class ModelBundle:
         self.clf: Dict[str, FastMLP] = {}
         self.recon: Dict[str, List[FastMLP]] = {}
         self.baseline: Optional[FastMLP] = None
+        self.baseline_dropout: Optional[FastMLP] = None
         self.A = np.eye(S)
         self.pi = np.full(S, 1.0 / S)
         self.meta: Dict = {}
@@ -109,6 +110,8 @@ class ModelBundle:
                 arrays.update(net.to_arrays(f"recon/{m}/{k}"))
         if self.baseline is not None:
             arrays.update(self.baseline.to_arrays("baseline"))
+        if self.baseline_dropout is not None:
+            arrays.update(self.baseline_dropout.to_arrays("baseline_dropout"))
         np.savez_compressed(path / "models.npz", **arrays)
         meta = dict(self.meta)
         meta["n_recon"] = {m: len(n) for m, n in self.recon.items()}
@@ -125,7 +128,15 @@ class ModelBundle:
             b.recon[m] = [FastMLP.from_arrays(store, f"recon/{m}/{k}") for k in range(b.meta["n_recon"][m])]
         if "baseline/n" in store:
             b.baseline = FastMLP.from_arrays(store, "baseline")
+        if "baseline_dropout/n" in store:
+            b.baseline_dropout = FastMLP.from_arrays(store, "baseline_dropout")
         return b
+
+
+def model_sha(path: Path = ARTIFACT_DIR) -> str:
+    """Short fingerprint of the trained weights; result files record it so a stale table can be detected."""
+    import hashlib
+    return hashlib.sha1((path / "models.npz").read_bytes()).hexdigest()[:12]
 
 
 def features_of(modality: str) -> List[str]:

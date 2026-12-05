@@ -20,7 +20,7 @@ from . import __version__
 from .benchmark import SCENARIOS
 from .config import DT, MODALITIES
 from .engine import AnumaanEngine
-from .models import ARTIFACT_DIR, ModelBundle
+from .models import ARTIFACT_DIR, ModelBundle, model_sha
 from .sim import simulate_episode
 
 TICKS = 2000
@@ -62,6 +62,7 @@ def main():
 
     homes_per_core = int((DT * 1000) / full.mean())
     out = {
+        "model_sha": model_sha(),
         "generated": time.strftime("%Y-%m-%d %H:%M"),
         "version": __version__,
         "hardware": {"machine": platform.machine(), "platform": platform.platform(terse=True),
